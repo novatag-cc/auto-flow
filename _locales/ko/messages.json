@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Auto Flow – 오토클릭 & 양식 자동 입력"
+  },
+  "appDescription": {
+    "message": "오토클릭, 양식 자동 입력, 매크로 기록: 클릭과 입력을 한 번 기록하고 클릭 한 번이나 페이지 로드 시 재생합니다. 100% 로컬."
+  },
+  "actionTitle": {
+    "message": "Auto Flow"
+  }
+}

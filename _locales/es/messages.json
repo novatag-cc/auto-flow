@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Auto Flow – Auto Clicker y Autocompletar Formularios"
+  },
+  "appDescription": {
+    "message": "Auto clicker para rellenar formularios: graba clics y escritura una vez y repítelos con un clic o al cargar la página. 100% local."
+  },
+  "actionTitle": {
+    "message": "Auto Flow"
+  }
+}

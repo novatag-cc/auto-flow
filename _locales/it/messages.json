@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Auto Flow – Clic automatico e compilazione automatica dei moduli"
+  },
+  "appDescription": {
+    "message": "Clic automatico e compilazione moduli: registra clic e digitazione una volta, riproduci con un clic o al caricamento. 100% locale."
+  },
+  "actionTitle": {
+    "message": "Auto Flow"
+  }
+}

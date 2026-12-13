@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Auto Flow – オートクリッカー & フォーム自動入力"
+  },
+  "appDescription": {
+    "message": "オートクリッカー、フォーム自動入力、マクロ記録。クリックと入力を一度記録すれば、ワンクリックまたはページの読み込み時に再生できます。すべてローカルで動作。"
+  },
+  "actionTitle": {
+    "message": "Auto Flow"
+  }
+}

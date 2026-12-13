@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Auto Flow – 自动点击器和自动填表"
+  },
+  "appDescription": {
+    "message": "自动点击器、自动填表和宏录制工具：录制一次点击和输入，一键或在页面加载时回放。完全在本地运行。"
+  },
+  "actionTitle": {
+    "message": "Auto Flow"
+  }
+}

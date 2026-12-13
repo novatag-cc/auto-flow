@@ -1,0 +1,462 @@
+<p align="center">
+  <img src="docs/assets/banner.svg" width="100%" alt="Auto Flow — Chrome extension">
+</p>
+
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT%20%2B%20Commons%20Clause-blue" alt="License: MIT + Commons Clause"></a>
+  <img src="https://img.shields.io/badge/Chrome%20extension-Manifest%20V3-4285F4?logo=googlechrome&logoColor=white" alt="Chrome extension, Manifest V3">
+  <a href="https://chromewebstore.google.com/detail/ddhmbolfgfkpebgobjelgkdagnggjmap"><img src="https://img.shields.io/badge/Chrome%20Web%20Store-install-4285F4?logo=googlechrome&logoColor=white" alt="Install from the Chrome Web Store"></a>
+</p>
+
+A Chrome extension that records and plays back click and fill steps on the pages you visit often:
+buttons you always press, banners you always close, fields you always fill, any repetitive sequence
+of clicks and typed values.
+
+**[Install Auto Flow from the Chrome Web Store](https://chromewebstore.google.com/detail/ddhmbolfgfkpebgobjelgkdagnggjmap)**, or build it from this repository
+([Installation](#installation)).
+
+## Screenshots
+
+<table>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/popup.png" width="100%" alt="The popup on a cart page with three flows, one open with its fill and click steps">
+      <p align="center"><sub><b>Popup</b>: the flows of the page you're on, with their steps</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/player.png" width="100%" alt="The on-page player bar playing a flow step by step on a demo shop page">
+      <p align="center"><sub><b>Player bar</b>: each step with its delay, Pause and Stop</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/recorder.png" width="100%" alt="The recorder bar listing the clicks and fills recorded so far">
+      <p align="center"><sub><b>Record</b>: clicks and typed values become steps as you go</sub></p>
+    </td>
+    <td width="50%" valign="top">
+      <img src="docs/assets/screenshots/records.png" width="100%" alt="The All records page listing every page that has flows">
+      <p align="center"><sub><b>All records</b>: every page with flows, in one list</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td colspan="2" align="center">
+      <img src="docs/assets/screenshots/settings.png" width="70%" alt="The Settings page with the default delay, max attempts, step timeout and profile sharing">
+      <p align="center"><sub><b>Settings</b>: defaults for new steps and sharing between Chrome profiles</sub></p>
+    </td>
+  </tr>
+</table>
+
+## Features
+
+- **Flows**: a flow is a list of steps saved for a page. Each step either clicks an element or fills a
+  field with a value, and finds its element with a CSS selector. A step waits its delay after the previous
+  one (the first counts from page load), then waits for its element and acts. A page can have several
+  flows, which run top to bottom (the order can be changed by dragging, or with Alt+Arrow Up/Down on a focused grip).
+- **Auto-run vs Play**: a flow with Auto-run on runs by itself when its page loads (or the site moves to it without a reload), at most "max attempts"
+  times in a row in one tab, so a page that keeps reloading doesn't loop. Play runs the page's Auto-run flows,
+  or a single flow, right away.
+- **Site access only where you allow it**: Auto-run is off for a new flow. Turning it on asks Chrome for
+  access to that flow's site; if you decline, it stays off. Play, Record and Target need no site access:
+  they work on the open tab when you click the icon (`activeTab`). A notice offers to allow the sites of
+  saved flows without access, which doesn't turn Auto-run on. Turning Auto-run off keeps a site's access; it
+  is given back when the site has no saved flow left.
+- **Encrypted fill values**: when Auto Flow is installed it makes an encryption key for that Chrome profile,
+  with no prompt: 8 characters (letters and digits, no 0/O/1/I), shown as `XXXX-XXXX` in Settings with Show
+  and Copy. Every fill value is stored encrypted (AES-GCM, 256-bit, a random IV per value) with a key derived
+  from it (PBKDF2-SHA-256, 600,000 iterations, a synced random salt; the slow derivation stays because 8
+  characters are only ~40 bits against offline guessing), and names the key it was sealed with. The key is
+  kept only in that profile. A flow encrypted on another profile (Chrome sync, the local app's file) shows
+  locked: listed with a lock, it can't run, be edited or auto-run; it can only be deleted (after a warning
+  that its values can't be recovered if no profile has its key). Flows on this profile's key and flows that
+  only click work as usual. Entering the other profile's key or passphrase ("Enter the encryption key", from
+  the header's lock) makes it this profile's key and encrypts every value again with it, so profiles converge
+  on one key. That dialog also opens by itself whenever a new lock situation appears (e.g. flows locked by
+  another key), even as another profile saves to the shared file while the panel is open; "Not now" keeps it
+  closed until the situation changes. While something is locked, the toolbar icon shows a "!" badge. Settings can generate a new key (what this profile can read is encrypted again; other profiles then
+  enter the new key) or lock the profile. Keep a copy of the key: it can't be recovered.
+- **Record**: replaces a flow's steps with what you do on the page. Each click becomes a click step and
+  each edited field a fill step with its final value. Stop with the bar's button or Esc.
+- **Target**: the target icon next to a step's selector lets you pick the element by clicking it on the
+  page. A selector must match exactly one element.
+- **On-page player bar**: a run started with Play shows a bar at the top of the page with the step list,
+  Pause/Resume and Stop (Esc also stops). While it plays, clicks on the page are blocked. If a step's
+  element never shows up, the run pauses on that step and offers "Open flow to fix". On page load
+  (Auto-run) there is no bar: a missing element is skipped after the step timeout.
+- **Side panel or popup**: the toolbar icon opens Auto Flow in Chrome's side panel, next to the page it was clicked on;
+  "Open Auto Flow in" in Settings switches to a popup. On another site the panel asks for a new click on the icon.
+- **Pause all**: "Pause all auto-runs" in Auto Flow's ⋮ menu or the extension page's top bar stops every flow from running on page load, on every
+  site, in this Chrome profile. Play still works. Resume from the same place or the yellow notice.
+- **Languages**: English, 简体中文, हिन्दी, Español, Français, العربية, Português (Brasil), Русский, Deutsch,
+  Italiano, 日本語 and 한국어 (Arabic right to left). Installing Auto Flow picks the browser's language when it is
+  one of these (English otherwise); "Language" in Settings changes it, for the extension's pages and its bar on
+  web pages. A language a previous version had and this one doesn't (Bengali and Urdu until 1.6.0) is replaced
+  the same way.
+- **Settings**: defaults for new steps' delay (100 ms), max attempts per site (3) and step timeout
+  (10 s). A site can override max attempts.
+- **Encrypted Export / Import**: Export saves every flow to one `.json` file encrypted with AES-GCM
+  (256-bit) under a key derived from your passphrase (PBKDF2-SHA-256, 600,000 iterations); the values are
+  decrypted with this profile's key first, so the file needs only its passphrase. Without the passphrase the
+  file can't be opened or recovered. Import only adds: flows in the file that aren't saved yet are added whole
+  (their values encrypted with this profile's key), and a flow already saved (same page and flow) is kept
+  exactly as it is. Files over 5 MB, or that don't hold Auto Flow records, are refused.
+
+### URL matching
+
+From `src/match.js`:
+
+- A flow belongs to one page: its origin + path, without the query (`?…`) or hash (`#…`). Trailing slashes
+  are ignored.
+- A flow made from the toolbar icon is saved for the open page and runs only on that exact page, so it can't click
+  buttons on unrelated pages of the same site. Editing the address
+  at the top (from the toolbar icon, to one that still matches the open page) moves every flow saved under it.
+- An address containing `*` is a wildcard. In the path each `*` matches any text, slashes included:
+  `https://example.com/app/*` covers every page under `/app/`. In the site it never leaves the host name:
+  `https://*.example.com/*` covers every page of `example.com` itself and of its subdomains, and no other
+  site. Those flows also show on every page they match.
+- Site access is per site, so a wildcard key asks for its whole site: `*` as the scheme means
+  http and https, `*.example.com` the domain and its subdomains, `*` alone every site. A `*` anywhere else in
+  the host asks for the subdomains of the domain after it (`https://pr-*.example.com/…` for `*.example.com`);
+  without a domain there (`https://ex*.com/…`) the flow can only run with Play.
+
+### Updating from 1.5.49 or older
+
+Older versions had access to every site. On the update that access is given back. Flows keep their
+Auto-run switch, and Auto Flow's side panel (or popup) and the records page show a notice with the sites Auto Flow
+can't access yet and **Allow access to these sites**, which asks for all of them in one prompt. Until
+then those flows only run with Play. Fill values saved before encryption existed are encrypted the next
+time a page opens; records from before per-profile keys (one shared key, values `enc:v1:`) are read as
+they are and stored in the new shape on the next save, without decrypting anything.
+
+## Installation
+
+### Chrome Web Store
+
+The usual way: install [Auto Flow from the Chrome Web Store](https://chromewebstore.google.com/detail/ddhmbolfgfkpebgobjelgkdagnggjmap). Chrome keeps it up to date.
+
+### Unpacked (development)
+
+To run your own build or change the code. Requires Node.js and npm.
+
+```sh
+npm install
+npm run build        # builds the side panel/popup/options UI into ui/
+# or: npm run watch  # rebuilds on every change
+```
+
+Then open `chrome://extensions`, turn on **Developer mode**, click **Load unpacked** and select this folder
+(the repository root, the one with `manifest.json`).
+
+## Share flows between Chrome profiles (optional local app)
+
+By default, flows live in each profile's `chrome.storage.sync`. The optional local app is a
+[native messaging host](https://developer.chrome.com/docs/extensions/develop/concepts/native-messaging)
+(`native/host.mjs`) that keeps the flows in one JSON file shared by every Chrome profile on the computer:
+
+- Data file: `~/.config/auto-flow/rules.json` (under your home folder on every OS), written atomically (temp file + rename).
+- Fill values are stored encrypted in that file too; the host never sees a key (each profile decrypts
+  with its own copy of it). The file keeps a verifier (salt, rounds, a check value) for each key its
+  values use, never the key: a write can't swap the verifier of a key in use, and one no value uses is
+  dropped. Turning sharing on when the file's values use another key asks for that key first; the
+  profile adopts it and its flows join the file encrypted with it, so the file stays on one key.
+- The first time a profile reaches the host, it merges its own `chrome.storage.sync` flows into the file
+  (add-only, nothing in the file is changed or removed). `chrome.storage.sync` is never cleared and stays
+  the fallback: if the host is missing, the extension reads and writes the profile's storage. Once a profile
+  has reached the host, a failed read still falls back, but a failed save shows an error instead of going
+  to the profile's storage, where the shared file would hide it.
+- The host only answers `ping`, `get`, `set` and `merge` over stdin/stdout; it opens no network connection.
+
+### Requirements
+
+- Node.js, on Linux, macOS or Windows (it runs both the installer and the host). No other tools are needed.
+- On Windows, [Git for Windows](https://gitforwindows.org) only if you want to run `native/install.sh`
+  from Git Bash; `node native\install.mjs` works from PowerShell or cmd without it.
+- Google Chrome or Chromium.
+
+### Install
+
+1. Get the code (the host runs from this folder, whether the extension comes from the Web Store or is
+   loaded unpacked from here):
+
+   ```sh
+   git clone https://github.com/novatag-cc/auto-flow.git
+   # or
+   gh repo clone novatag-cc/auto-flow
+   cd auto-flow
+   ```
+
+2. Register the host. Every option works the same on every OS:
+
+   - **Linux / macOS:** `native/install.sh`
+   - **Windows, Git Bash:** `./native/install.sh`
+   - **Windows, PowerShell or cmd:** `node native\install.mjs`
+
+   The installer allows the Chrome Web Store build (`ddhmbolfgfkpebgobjelgkdagnggjmap`), the extension
+   ID derived from this folder's path, the IDs of the unpacked copies it finds in your Chrome profiles,
+   and any ID given with `--id` (shown on the extension's card in `chrome://extensions`, with Developer
+   mode on), e.g. for a copy loaded from another folder:
+
+   ```sh
+   native/install.sh --id <extension id>
+   ```
+
+   Where it registers the host:
+
+   | OS | Where |
+   | --- | --- |
+   | Linux | `~/.config/google-chrome/NativeMessagingHosts/com.autoflow.rules.json` and `~/.config/chromium/…` |
+   | macOS | `~/Library/Application Support/Google/Chrome/NativeMessagingHosts/com.autoflow.rules.json` and `…/Chromium/…` |
+   | Windows | `native\com.autoflow.rules.json`, pointed to by `HKCU\Software\Google\Chrome\NativeMessagingHosts\com.autoflow.rules` and `HKCU\Software\Chromium\NativeMessagingHosts\com.autoflow.rules` |
+
+   On Linux and macOS a browser whose folder doesn't exist is skipped. A Chrome started with
+   `--user-data-dir` needs that folder passed as an argument, e.g. `native/install.sh ~/chrome-test`
+   (on Windows the registry covers every user-data-dir, so extra folders are only searched for IDs).
+   It also writes `native/node-path` (and on Windows `native/host.bat`), so Chrome can start the host
+   with its bare environment. `--dry-run` prints all of this without writing anything. Safe to run again;
+   run it again after moving the folder or updating Node.
+
+3. Restart Chrome.
+4. In the extension, open **Settings → Share flows between profiles** and turn on the switch. This asks
+   for the optional `nativeMessaging` permission.
+5. Click **Test again**: it should read "Local app installed". The About page shows the storage in use.
+
+Turning the switch off removes the permission; that profile goes back to its own storage. The next time
+it is turned on, the profile's flows are merged into the file again.
+
+The shared data file is `.config/auto-flow/rules.json` in your home folder on every OS
+(`C:\Users\<you>\.config\auto-flow\rules.json` on Windows).
+
+### Uninstall
+
+1. Turn off **Share flows between profiles** in Settings (in every profile that uses it).
+2. Remove the host registration (manifests, and on Windows the registry keys), passing the same extra
+   user-data-dirs you installed into:
+
+   - **Linux / macOS:** `native/install.sh --uninstall`
+   - **Windows, Git Bash:** `./native/install.sh --uninstall`
+   - **Windows, PowerShell or cmd:** `node native\install.mjs --uninstall`
+
+3. The shared data file is left in place and the uninstaller prints where it is. Delete it yourself if you
+   don't need it (export your flows first if you want to keep them).
+
+### Status
+
+- Tested on Linux; macOS and Windows not yet tested on real machines.
+- On Windows the ID derived from the folder's path follows Chromium's rule (UTF-16 path, upper-case drive
+  letter) but is untested; if Test again fails there, pass the ID shown in `chrome://extensions` with `--id`.
+
+## Use with AI agents (Claude Code, Codex)
+
+Coding agents like Claude Code and Codex don't type credentials into sign-in forms, and you
+shouldn't have to paste them into a chat. With Auto Flow you record the sign-in once yourself, as a
+flow. When the agent's task needs a signed-in page, it plays that flow, without ever seeing the
+values: they stay encrypted in the extension, and the agent can only list the flows saved for a page
+and start one by its id, through Chrome's debugging port.
+
+The same works for any other saved flow, e.g. preparing a screen before a test (closing a banner,
+picking a filter, opening a dialog).
+
+### Set up
+
+1. Start a Chrome for the agent with a debugging port. A dedicated profile is recommended, so the
+   agent's Chrome is separate from the one you browse with:
+
+   ```sh
+   google-chrome --remote-debugging-port=9222 --user-data-dir="$HOME/chrome-agent"
+   ```
+
+   The port listens on 127.0.0.1 only. Anything running on your computer can drive that Chrome
+   while it is open, so keep it to a profile made for this.
+2. In that profile, install Auto Flow and record the flows the agent will use (or bring them in with
+   Import, Chrome sync or [the local app](#share-flows-between-chrome-profiles-optional-local-app)).
+3. Give Auto Flow access to each site the agent plays flows on: turn Auto-run on for a flow there, or
+   allow the site when the notice offers it. A run started by the agent isn't a click on the toolbar
+   icon, so it needs that access (otherwise it ends with `NO ACCESS`).
+
+### Commands
+
+`agent/autoflow.mjs` needs Node.js 22 or later and nothing else. Copy it anywhere, or run it from this
+repository:
+
+```sh
+node agent/autoflow.mjs list <tab url> [--port <n>]
+node agent/autoflow.mjs play <tab url> <flowId> [--host <exact host>] [--port <n>]
+```
+
+- `<tab url>`: the full URL of a tab already open in that Chrome, exactly as the tab shows it. It must
+  be open in one tab only.
+- `list` prints one line per flow saved for that page, tab-separated: id, name (when it has one), number
+  of steps, `locked` or `unlocked`. `NO FLOWS` when there is none.
+- `play` runs one flow in that tab and waits for it to end (up to 5 minutes). It prints
+  `DONE <ran>/<total>` when every step ran.
+- `--host`: `play` runs on `localhost`, `127.0.0.1`, `[::1]`, `*.localhost` and `*.test` without it. On
+  any other site, pass the page's exact host (with its port, if the URL has one), e.g.
+  `--host app.example.com`; otherwise it prints `HOST NOT ALLOWED` and nothing runs. `list` needs no
+  `--host`.
+- `--port`: the debugging port, 9222 by default.
+
+It prints one result and exits with 0 on success (`DONE`, or the list), 1 on anything else:
+
+| Output | Meaning |
+| --- | --- |
+| `FAILED step <n>/<total>: <reason>` | A step's element never showed up |
+| `NAVIGATED after <ran>/<total> steps` | The page loaded another document before the flow ended |
+| `STOPPED`, `TIMEOUT` | Stopped on the page, or still running after 5 minutes |
+| `LOCKED` | The flow's values use another profile's encryption key: enter it in Auto Flow |
+| `NO ACCESS` | Auto Flow has no access to that site (see Set up, step 3) |
+| `FLOW NOT FOUND`, `NO STEPS`, `BUSY`, `TAB MOVED` | Wrong id, empty flow, already recording or playing, or the tab left that URL |
+| `NO TAB`, `SEVERAL TABS` | No tab, or more than one, open at that URL |
+| `NO DEBUG PORT` | No Chrome is listening on that port |
+| `EXTENSION NOT FOUND`, `EXTENSION TOO OLD` | Auto Flow isn't installed and enabled in that tab's profile, or needs an update |
+| `usage: …`, `ERROR…` | Wrong arguments, or something else went wrong |
+
+It never prints a step's value, and never prints an error raised inside the extension (it could quote
+one).
+
+### Limitations
+
+- It only plays flows you saved. It can't create or edit a flow, and it can't read the values.
+- A run ends when the page loads another document. A sign-in that spans several pages (e.g. the
+  username on one page, the rest on the next) needs one flow per page: play the first, wait for the tab
+  to reach the next page, then play the flow saved for it. Sites that change pages without a reload
+  keep the run going.
+- The tab must already be open at that exact URL, in one tab. The agent opens or navigates the tab
+  itself (e.g. with its own browser tool on the same Chrome), then calls the script.
+
+### Tell your agent
+
+Paste this into your `CLAUDE.md` or `AGENTS.md`, with the path where you keep the script:
+
+```markdown
+## Signing in: Auto Flow
+
+Never type credentials into a sign-in form and never ask me for them. When a task needs a signed-in
+page in the Chrome on debugging port 9222, use my saved Auto Flow flows:
+
+1. Open the sign-in page in that Chrome (one tab at that URL).
+2. `node /path/to/autoflow.mjs list <tab url>` lists the flows saved for it (id, name, steps).
+3. `node /path/to/autoflow.mjs play <tab url> <flowId>` plays one; add `--host <host>` when the site is
+   not local. Exit code 0 and `DONE` mean every step ran.
+4. If the sign-in continues on another page, wait for it, then list and play again at the new URL.
+
+If no flow fits, or the result is not `DONE`, stop and tell me: don't work around it.
+```
+
+## Development
+
+### Project structure
+
+```
+manifest.json          MV3 manifest (content scripts, service worker, options page)
+src/
+  match.js             URL → page key and wildcard matching
+  records-data.js      Pure record transforms (flows, migration, add-only merge, auto-run sites); shared with the host
+  vault.js             Fill value encryption: per-profile keys and their verifiers, per-value AES-GCM, locks, adopting a key, the write guard
+  store.js             Storage wrapper: native host when available, chrome.storage.sync otherwise
+  i18n.js              Text lookup for every part: plurals, {params}, fallback to English
+  i18n/                One dictionary per language (<code>.json); the pages bundle them
+  messages.js          Generated from i18n/ (npm run build): the on-page texts for the worker and content scripts
+  overlay.js           On-page toast, bar, buttons and step rows shared by the player, recorder and picker
+  selector.js          Counts a selector's matches and builds a unique CSS selector for an element
+  script.js            The runner: plays steps (manual runs show the step list under the bar)
+  autorun.js           Content script (registered per allowed site): asks the worker for the page's decrypted steps and runs them
+  recorder.js          Record mode
+  picker.js            Target (element picker)
+  service_worker.js    Storage for content scripts, auto-run steps and per-site registration, Play state, "Open flow to fix", context menu
+  popup/               React + Mantine UI in TSX (side panel, popup and the full records page), built by Vite into ui/
+    pages/             Side panel and popup, All records, Settings, Help, About
+    components/        Shared UI; flows/ holds the flows screen (UrlFlows, FlowCard, StepRow…)
+    hooks/             useFlowEditor (editing and autosave), useDragReorder, storage and records hooks
+    lib/               Records, settings, tab actions, storage keys, pure helpers, crypto (export format), vault (key state)
+_locales/              Chrome's own strings per language: the description and the toolbar title
+scripts/
+  gen-i18n.mjs         Writes src/messages.js from src/i18n/
+agent/
+  autoflow.mjs         Lists and plays saved flows through Chrome's debugging port, for AI agents and scripts
+native/
+  host.mjs             Native messaging host (shared rules file)
+  host.sh              Launcher Chrome runs on Linux/macOS (Windows gets a generated host.bat)
+  install.mjs          Registers the host with Chrome/Chromium on Linux, macOS and Windows
+  install.sh           Checks for node and runs install.mjs
+  test-host.mjs        Host self-test
+test/                  Node tests: records/store, storage compatibility, worker routing and registration, manifest paths, export crypto, vault, installer, agent client
+images/                Icons
+ui/                    Build output (git-ignored)
+```
+
+### Scripts
+
+| Command | What it does |
+| --- | --- |
+| `npm run build` | Generates `src/messages.js` from `src/i18n/`, then builds the side panel/popup/options UI into `ui/` |
+| `npm run watch` | Same, rebuilding on change |
+| `npm test` | Every test in `test/` plus the native host self-test |
+| `npm run package` | Builds and writes `auto-flow.zip` for the Chrome Web Store, then checks its contents (stop `npm run watch` first: Vite allows one build at a time) |
+
+### Tests
+
+```sh
+node --test "test/*.test.mjs"   # records, storage compatibility, worker, manifest paths, export encryption, vault
+node native/test-host.mjs       # runs the host against a throwaway HOME (never touches ~/.config/auto-flow)
+```
+
+### Adding a language
+
+Each language is one file in `src/i18n/`, named with its code (`de.json`, `pt-PT.json`…), plus Chrome's
+`_locales` folder for the store listing. Nothing else lists the languages: Settings, the pages and the
+on-page bar find the files on their own.
+
+1. Copy `src/i18n/en.json` to `src/i18n/<code>.json` and set its `_meta`: the language's own name and
+   its direction, e.g. `"_meta": {"name": "Deutsch", "dir": "ltr"}` (`"rtl"` for right-to-left scripts).
+2. Translate every value. Keep `{params}`, tags like `<b>`, `<code>` and `<br/>`, and the ASCII quotes
+   around `"{selector}"`. A value that changes with a number is an object with one entry per plural form
+   the language uses (`one`, `few`, `many`, `other`…, as `Intl.PluralRules` names them).
+3. Copy `_locales/en/` to `_locales/<code with _>/` (`pt_PT`), a code Chrome supports for `_locales`.
+   Translate `appName` as "Auto Flow – " plus the language's own words for auto clicker and form filler
+   (75 characters at most; it is the store and `chrome://extensions` name, the pages say just "Auto Flow")
+   and `appDescription` (132 at most); `actionTitle` stays "Auto Flow".
+4. Run `npm run build` (it regenerates `src/messages.js`), then `npm test`: it fails on a missing or
+   extra key, different params or markup, a missing plural form, or a missing `_locales` folder.
+
+A language that matches the browser's (by exact code, then its base language) is picked on install.
+
+### Reloading
+
+- UI changes (`src/popup/`): rebuild (or keep `npm run watch` running), then reopen the side panel or popup.
+- Content scripts, service worker or `manifest.json`: click the reload icon on the extension's card in
+  `chrome://extensions`, then reload the pages you test on.
+- Keep the unpacked folder at the same path: the extension ID is derived from it, and the native host's
+  manifest allows only the IDs it was installed with.
+
+## Privacy
+
+Everything stays on your computer and in your browser profile. Flows are kept in `chrome.storage.sync`
+(or in the local app's file when sharing is on); Pause all, settings, the encryption key and UI state in
+`chrome.storage.local` / `chrome.storage.session`. Auto Flow sends nothing to any server of its own.
+
+Note that `chrome.storage.sync` is synced by Chrome itself to your Google account when Chrome sync is on.
+Fill values are synced as ciphertext. The encryption key (the 8 characters, so Settings can show them, and
+the key derived from them, plus keys this profile held before, to read values still encrypted with them)
+stays in this profile's `chrome.storage.local`, never synced, and content
+scripts can't read it. Since Chrome can only store it as plain bytes there, anyone who can read this
+profile's files can read the values; what the key protects is the synced copy, the local app's file,
+export files and your other profiles.
+
+Permissions: `storage`, `scripting`, `contextMenus` and `activeTab` (Play, Record and Target on the tab
+you clicked the icon on). Host access is optional and asked per site, only when you turn on Auto-run for a
+flow there. `nativeMessaging` is optional too, asked by "Share flows between profiles".
+
+A search of `src/` for `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` and `http(s)://` URLs finds
+no network calls. (`agent/autoflow.mjs` is not part of the extension: it only talks to Chrome's debugging
+port on 127.0.0.1.) The only URLs are the SVG namespace, a placeholder GitHub link on the Settings/About
+pages, and an example in the records page's help text.
+
+## License
+
+MIT + Commons Clause — see [LICENSE](LICENSE).
+
+Auto Flow is source available. You're free to use it, copy it, change it and share it, including at work.
+What you can't do is sell it: you may not charge for Auto Flow itself, or for a product or service whose
+value comes mainly from it (hosting or support included).
+
+Versions up to and including 1.6.3 were released under the plain MIT license, and those releases keep it.
+The Commons Clause applies from 1.6.4 onward.

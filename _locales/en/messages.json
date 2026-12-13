@@ -1,0 +1,14 @@
+{
+  "appName": {
+    "message": "Auto Flow – Auto Clicker & Form Filler",
+    "description": "The store and chrome://extensions name: \"Auto Flow – \" and the local terms for auto clicker and form filler (75 characters at most). Inside the extension the brand is just \"Auto Flow\"."
+  },
+  "appDescription": {
+    "message": "Auto clicker, form filler and macro recorder: record clicks and typing once, replay in one click or on page load. 100% local.",
+    "description": "Shown in the Chrome Web Store and chrome://extensions (132 characters at most)."
+  },
+  "actionTitle": {
+    "message": "Auto Flow",
+    "description": "Toolbar button tooltip."
+  }
+}

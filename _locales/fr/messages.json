@@ -1,0 +1,11 @@
+{
+  "appName": {
+    "message": "Auto Flow – Clic automatique et remplissage de formulaires"
+  },
+  "appDescription": {
+    "message": "Clic automatique et remplissage automatique de formulaires : enregistrez clics et saisie, rejouez-les en un clic. 100 % local."
+  },
+  "actionTitle": {
+    "message": "Auto Flow"
+  }
+}

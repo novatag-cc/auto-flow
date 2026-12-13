@@ -1,0 +1,29 @@
+{
+  "name": "auto-flow",
+  "private": true,
+  "license": "SEE LICENSE IN LICENSE",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/gen-i18n.mjs && vite build",
+    "watch": "node scripts/gen-i18n.mjs && vite build --watch",
+    "package": "npm run -s build && rm -f auto-flow.zip && zip -qr auto-flow.zip manifest.json _locales ui images/icon-16.png images/icon-48.png images/icon-128.png src -x 'src/popup/*' 'src/i18n/*' && CHECK_PACKAGE=1 node --test test/manifest.test.mjs",
+    "typecheck": "tsc -p .",
+    "test": "node --test \"test/*.test.mjs\" && node native/test-host.mjs"
+  },
+  "dependencies": {
+    "@mantine/core": "^7.17.8",
+    "@mantine/hooks": "^7.17.8",
+    "@tabler/icons-react": "^3.56.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "@types/node": "^26.6.11",
+    "@types/react": "^18.3.32",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.3.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}

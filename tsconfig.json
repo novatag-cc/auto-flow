@@ -1,0 +1,22 @@
+{
+  // Type-check only (Vite builds the UI, the rest runs as is). TS/TSX files are always checked;
+  // a JS file only when it starts with "// @ts-check", so the shared scripts opt in one by one.
+  "compilerOptions": {
+    "noEmit": true,
+    "allowJs": true,
+    "checkJs": false,
+    "strict": true,
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    // Node runs the tests straight from the .ts helpers (type stripping), so no TS-only runtime syntax.
+    "erasableSyntaxOnly": true,
+    "jsx": "react-jsx",
+    "types": ["chrome", "node", "vite/client"],
+    "resolveJsonModule": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*", "types/**/*", "native/*.mjs", "test/*.mjs"]
+}
