@@ -1,6 +1,6 @@
 # Auto Flow privacy policy
 
-Last updated: 2026-12-12
+Last updated: 2026-12-16
 
 Auto Flow is a Chrome extension that saves click and fill steps for web pages and plays them back.
 This policy explains what it stores and where. In short: everything stays in your browser and on
@@ -46,10 +46,14 @@ Auto Flow stores only what you create in it:
 
 - Auto Flow has no server. It sends nothing to the developer or to any third party.
 - There are no analytics, no tracking, no ads, and no remote code.
-- It does not read pages you have not set it to act on. It only has access to a site with
-  saved flows after you allow it (when turning on Auto-run, or from the notice that offers it), or
-  to the open tab when you use the extension on it. A site's access is given back when you delete
-  its last flow.
+- Chrome gives Auto Flow access to all websites when it is installed, because you can save a flow for any
+  page. It uses that access to run its scripts on the pages where you play or record a flow or pick an
+  element, and on the sites of the flows you turned Auto-run on for (off by default), and to read the open
+  tab's address to show its flows. It does not act on other sites. You can limit the access in the
+  extension's details in Chrome.
+- Auto Flow uses Chrome's debugger permission only to send the mouse click of a step you saved, on the tab
+  that is playing the flow. It reads nothing through it, and stops debugging the tab when the run ends. Chrome
+  shows a notice meanwhile; if you cancel it there, the rest of the run uses simulated clicks.
 - The "!" badge on the toolbar icon (shown while some flows are locked or the profile needs a key) is
   worked out in the extension from the stored flows and keys; nothing is sent to find it.
 - Your data is not sold, shared or used for anything other than running your flows.
