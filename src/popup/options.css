@@ -14,9 +14,11 @@ body.panel .app { height: 100vh; display: flex; flex-direction: column; }
 .flows > .empty { flex: 1 1 auto; justify-content: center; }
 /* Records page: grey page behind the white cards; its header stays on top while the list scrolls. */
 body:not(.panel, .popup) { margin: 0; background: var(--af-page-bg); }
+body:not(.panel, .popup) .app { min-height: 100vh; display: flex; flex-direction: column; }
 body:not(.panel, .popup) .app-header { position: sticky; top: 0; z-index: 3; }
 
-.app-header { flex: none; padding: 10px var(--af-page-px); background: var(--mantine-color-white);
+/* One line whatever the language: its height (45px) is where .url-row's card headers stick. */
+.app-header { flex: none; white-space: nowrap; padding: 10px var(--af-page-px); background: var(--mantine-color-white);
               border-bottom: 1px solid var(--mantine-color-gray-3); }
 /* Records page: its menu, when it fits, in the middle of the bar, whatever the sides' widths. */
 .app-header.app-header-bar { display: grid; grid-template-columns: 1fr auto 1fr; }
@@ -31,8 +33,11 @@ body:not(.panel, .popup) .app-header { position: sticky; top: 0; z-index: 3; }
               border-top: 1px solid var(--mantine-color-gray-3); }
 /* No reserved gutter: useScrollbarPadding (hooks/) takes the scrollbar's width off the end
    padding while it shows, so there is no empty strip without scrolling and no jump when it appears. */
-.flows { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--af-page-px);
+.flows { flex: 1 1 auto; min-height: 0; overflow: hidden auto; padding: var(--af-page-px);
          box-sizing: border-box; background: var(--af-page-bg); }
+/* Between the page's flows and the other pages of its site: out over the side padding (.flows cuts what
+   passes its edge, where useScrollbarPadding left less of it). */
+.flows-divider { flex: none; margin-inline: calc(-1 * var(--af-page-px)); border-top: 1px solid var(--mantine-color-gray-3); }
 /* The modal's content is a column too, so the cards scroll under its bar instead of the whole modal. */
 .url-modal { display: flex; flex-direction: column; overflow: hidden; }
 .url-modal-body { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -40,17 +45,17 @@ body:not(.panel, .popup) .app-header { position: sticky; top: 0; z-index: 3; }
 .url-row-header { cursor: pointer; border-radius: var(--mantine-radius-md); }
 .url-row:has(> .url-row-header:hover, > .url-row-header:focus-visible) { border-color: var(--mantine-color-blue-4); }
 /* A URL's flows inside its row (All records): the page scrolls instead of the cards' box, so a
-   card's header sticks below the app header (53px tall) and its footer at the window's end. */
+   card's header sticks below the app header (45px tall) and its footer at the window's end. */
 .url-row .url-bar { border-top: 1px solid var(--mantine-color-gray-3); }
 .url-row .flows { overflow: visible; border-radius: 0 0 var(--mantine-radius-md) var(--mantine-radius-md); }
 .url-row .url-footer { border-radius: 0 0 var(--mantine-radius-md) var(--mantine-radius-md); }
-.url-row .flow .flow-header { top: 53px; }
+.url-row .flow .flow-header { top: 45px; }
 .url-row .flow .flow-footer { bottom: 0; }
 
 /* The header area of a card toggles it open; its controls keep their own clicks. The chevron is
    the expand button, for the keyboard and screen readers. */
 .flow-header { cursor: pointer; }
-.flow-toggle { display: flex; flex: none; border-radius: var(--mantine-radius-sm); }
+.flow-toggle { width: 22px; height: 22px; display: flex; align-items: center; justify-content: center; flex: none; border-radius: var(--mantine-radius-sm); }
 .chevron { transition: transform 150ms ease; color: var(--mantine-color-gray-6); flex: none; }
 .chevron.open { transform: rotate(90deg); }
 /* Right to left: the closed chevron and the back arrow point the other way. */
@@ -75,8 +80,7 @@ body:not(.panel, .popup) .app-header { position: sticky; top: 0; z-index: 3; }
    space back inside, so the layout stays where it was. Chrome sticks them inside .flows' padding
    (--af-page-px), so the offsets pull them out to the scroll box's real edge. */
 .flow .flow-header, .flow .flow-footer { position: sticky; z-index: 2; background: var(--mantine-color-white);
-                                         padding: var(--af-card-p); margin: calc(-1 * var(--af-card-p));
-                                         box-shadow: 0 0 25px -15px; }
+                                         padding: var(--af-card-p); margin: calc(-1 * var(--af-card-p)); }
 /* Rounded like the card's own corners. */
 .flow .flow-header { border-radius: var(--mantine-radius-md) var(--mantine-radius-md) 0 0; }
 .flow .flow-footer { border-radius: 0 0 var(--mantine-radius-md) var(--mantine-radius-md); }
@@ -86,6 +90,9 @@ body:not(.panel, .popup) .app-header { position: sticky; top: 0; z-index: 3; }
    the space between them and the steps. */
 .flow .flow-header { top: calc(-1 * var(--af-page-px)); margin-bottom: 0; }
 .flow .flow-footer { bottom: calc(-1 * var(--af-page-px)); margin-top: 0; }
+/* An open card's steps scroll between two lines. The footer of a closed one is inside the closed Collapse. */
+.flow:not(.flow-closed) .flow-header { border-bottom: 1px solid var(--mantine-color-gray-3); }
+.flow .flow-footer { border-top: 1px solid var(--mantine-color-gray-3); }
 /* Thin, light scrollbars everywhere. */
 * { scrollbar-width: thin; scrollbar-color: var(--mantine-color-gray-4) transparent; }
 /* Between flow cards: the run goes top to bottom. The grip sits in the card header, before the chevron. */
@@ -95,16 +102,29 @@ body:not(.panel, .popup) .app-header { position: sticky; top: 0; z-index: 3; }
 .flow-grip { width: 32px; height: 40px; margin-inline-start: -10px; border-radius: var(--mantine-radius-sm);
              display: flex; align-items: center; justify-content: center;
              color: var(--mantine-color-gray-5); cursor: grab; flex: none; }
+/* A link card is one short line: its grip doesn't make it taller. */
+.flow-link .flow-grip { margin-block: -6px; }
 .flow-grip:hover { background: var(--mantine-color-gray-1); color: var(--mantine-color-gray-7); }
 /* The grips take the keyboard focus (Alt+Arrow keys move the item): the same ring as Mantine's controls. */
 .drag:focus-visible, .flow-grip:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); outline-offset: 2px; }
 /* The dragged flow card fades in place; the placeholder shows where it will land. */
-.flow-row.dragging { opacity: .4; transition: opacity .15s; }
+.flow-row.dragging, .flow-link.dragging { opacity: .4; transition: opacity .15s; }
 .flow-drop { height: 56px; animation: flow-drop-open .15s ease-out; overflow: hidden; display: flex; align-items: center; justify-content: center; border-radius: var(--mantine-radius-md);
              border: 2px dashed var(--mantine-color-blue-5); background: var(--mantine-color-blue-0);
              color: var(--mantine-color-blue-7); font-size: var(--mantine-font-size-sm); font-weight: 600; }
 /* The placeholder opens its gap instead of popping in, so the cards around it ease aside. */
 @keyframes flow-drop-open { from { height: 0; opacity: 0; } }
+/* The stars at the end of every page (components/RateStars): at the bottom when the page is short, after
+   the content when it is long. They fill up to the one under the mouse, or with the keyboard focus. */
+.rate { margin-top: auto; }
+body:not(.panel, .popup) .rate { padding: 0 var(--af-page-px) 24px; }
+.rate-star { display: flex; padding: 4px; border-radius: var(--mantine-radius-sm); color: var(--mantine-color-gray-6); }
+.rate-star svg { transition: transform 150ms ease, fill 150ms ease, color 150ms ease; }
+.rate-star:is(:hover, :has(~ :hover), .picked) svg,
+.rate-stars:not(:hover) .rate-star:is(:focus-visible, :has(~ :focus-visible)) svg { color: var(--mantine-color-yellow-6); fill: currentColor; transform: scale(1.15); }
+.rate-star:focus-visible { outline: 2px solid var(--mantine-primary-color-filled); }
+.rate-star.picked svg { animation: rate-pick 300ms ease; }
+@keyframes rate-pick { 50% { transform: scale(1.45); } }
 /* Labels and counts that must stay on one line. */
 .nowrap { white-space: nowrap; }
 /* StatusLine (components/): the icon keeps its size when the message wraps. */
@@ -129,14 +149,11 @@ body:not(.panel, .popup) .app-header { position: sticky; top: 0; z-index: 3; }
 /* Less motion when the system asks for it: no sliding chevron, no fades, no opening placeholder
    (useDragReorder skips its slides too). */
 @media (prefers-reduced-motion: reduce) {
-    .chevron, .option.dragging, .flow-row.dragging { transition: none; }
+    .chevron, .option.dragging, .flow-row.dragging, .flow-link.dragging, .rate-star svg { transition: none; }
     .flow-drop, .toast:has(.saved-status) { animation: none; }
 }
-/* The drag image of a step (built on drag start, off screen): lifted like a card. Its frame is
-   transparent room for the shadow (GHOST_FRAME in useDragReorder). */
+/* The drag image of a step (built on drag start, off screen). */
 .drag-ghost { position: fixed; top: -2000px; left: -2000px; pointer-events: none; }
-.drag-ghost > * { border-radius: var(--mantine-radius-md); background: var(--mantine-color-white);
-                  box-shadow: 0 6px 20px rgba(0, 0, 0, .18); opacity: 1; }
 /* A fixed modal adds no height to the popup, which is only as tall as its content: while one URL's
    flows show in a modal over it (its other pages of the site), it takes Chrome's full height. */
 body.popup:has(.url-modal) .app { height: 600px; }
@@ -146,12 +163,14 @@ select[class], ::picker(select) { appearance: base-select; }
 select { align-items: center; }
 select::picker-icon, option::checkmark { display: none; }
 ::picker(select) { margin-top: 4px; padding: 4px; border: 1px solid var(--mantine-color-gray-3);
-                   border-radius: var(--mantine-radius-sm); background: var(--mantine-color-white);
-                   box-shadow: var(--mantine-shadow-md); }
+                   border-radius: var(--mantine-radius-sm); background: var(--mantine-color-white); }
 option { min-height: 0; padding: 6px 8px; line-height: 1.4; border-radius: var(--mantine-radius-sm); color: var(--mantine-color-black); background: none; }
 option:hover, option:focus-visible { background: var(--mantine-color-gray-1); outline: none; }
 option:checked { background: var(--mantine-color-blue-6); color: var(--mantine-color-white); }
 option:disabled { color: var(--mantine-color-gray-5); background: none; }
+/* Space between the button inside a field and the text. In Mantine's own variable, which the right-to-left
+   rule below reads too. */
+.mantine-Input-wrapper[data-with-left-section] { --input-padding-inline-start: calc(var(--input-left-section-size) + 8px); }
 /* A left-to-right field (a selector, an address) on a right-to-left page: Mantine puts the field's
    icons by the page's direction but pads the text by the field's own, so the padding goes back to
    the icons' sides. */

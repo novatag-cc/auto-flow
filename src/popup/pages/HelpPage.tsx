@@ -3,7 +3,7 @@ import {List, Stack, Text} from "@mantine/core"
 import {PageTitle, Section} from "../components/PageLayout.tsx"
 import {rich, t} from "../lib/i18n.ts"
 
-/** What flows, Record, Target, URL matching, auto-run, the encryption key, Pause all and Export / Import are. Static copy. */
+/** What flows, Record, linked flows, Target, URL matching, auto-run, the encryption key, Pause all and Export / Import are. Static copy. */
 export default function HelpPage({onBack}: {onBack: () => void}) {
     const text = (key: string) => <Text size="sm">{rich(key)}</Text>
     return (
@@ -12,6 +12,7 @@ export default function HelpPage({onBack}: {onBack: () => void}) {
             <Section title={t("help.panel.title")}>{text("help.panel.text")}</Section>
             <Section title={t("help.flows.title")}>{text("help.flows.text")}</Section>
             <Section title={t("help.record.title")}>{text("help.record.text")}</Section>
+            <Section title={t("help.links.title")}>{text("help.links.text")}</Section>
             <Section title={t("help.target.title")}>{text("help.target.text")}</Section>
             <Section title={t("help.urls.title")}>
                 <List size="sm">

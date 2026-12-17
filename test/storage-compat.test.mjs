@@ -87,13 +87,13 @@ test("autorunSteps runs enabled matching flows in creation order", () => {
 
 test("applyEditor writes one flow and migrates the rest", () => {
     assert.deepEqual(plain(r.applyEditor(legacyStrings, "https://a.com/login", "0",
-        {name: "Named", steps: [click("#go")], enabled: false, created: 0, origin: "https://a.com", maxAttempts: 7})), {
+        {name: "Named", steps: [click("#go")], enabled: false, created: 0, maxAttempts: 7})), {
         flows: {
             "https://a.com/login": {"0": {name: "Named", steps: [click("#go")], created: 0, disabled: true}},
             "https://b.com": {"0": {steps: ["#ok"], created: 0, disabled: true}},
         },
         autos: {}, disabled: {},
-        maxAttempts: {"https://a.com": 7},
+        maxAttempts: {"https://a.com": 4, "https://a.com/login\n0": 7},
     })
     assert.deepEqual(plain(r.applyEditor(current, "https://a.com/login", "f3", {name: "New", steps: [], enabled: true, created: 30})), {
         flows: {...current.flows, "https://a.com/login": {...current.flows["https://a.com/login"], f3: {name: "New", steps: [], created: 30}}},
@@ -169,7 +169,7 @@ test("importRecords adds missing flows whole and keeps saved ones untouched", ()
             },
             "https://e.com": {"e": {name: "E", created: 5, steps: [click("#e")]}},
         },
-        maxAttempts: {"https://a.com": 9, "https://e.com": 3},
+        maxAttempts: {"https://a.com": 9, "https://e.com": 3, f1: 8, f9: 6},
     }
     const patch = plain(r.importRecords(current, file))
     assert.deepEqual(patch, {
@@ -179,7 +179,7 @@ test("importRecords adds missing flows whole and keeps saved ones untouched", ()
             "https://e.com": file.flows["https://e.com"],
         },
         autos: {}, disabled: {},
-        maxAttempts: {"https://a.com": 2, "https://e.com": 3},
+        maxAttempts: {"https://a.com": 2, "https://e.com": 3, f9: 6}, // a saved flow's limit never changes
     })
     assert.equal(r.listFlows(patch).length - r.listFlows(current).length, 2, "two flows added")
     // Old shapes on either side are migrated: an old file's page lands as flow "0" unless one is saved.

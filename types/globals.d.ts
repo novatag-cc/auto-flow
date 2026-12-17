@@ -20,12 +20,25 @@ interface AutoFlowStore {
 }
 
 /** The on-page bar shared by the player and the recorder (overlay.js). */
+/** The playing step's outline on the page (marker in overlay.js). */
+interface AutoFlowMarker {
+    show(find: () => Element | null): void
+    fade(): void
+    clear(): void
+    hover(find: (() => Element | null) | null, scroll?: boolean): void
+    close(): void
+}
 interface AutoFlowBar {
     bar: HTMLElement
+    mark: AutoFlowMarker
+    /** Outlines a step's element while its row is under the mouse; null: no more. */
+    hover(find: (() => Element | null) | null): void
     set(text: string): void
     setTip(text: string): void
     /** locked: the pause button stays as it is (the run is waiting on the user). */
     setPaused(paused: boolean, locked?: boolean): void
+    /** Lets a step's real click through; own: whether a mouse event is that click's. null: no more. */
+    pass(own: ((e: MouseEvent) => boolean) | null): void
     close(): void
     done(text: string): void
 }
@@ -42,7 +55,7 @@ declare var autoFlowI18n: {
     resolve(stored: unknown, uiLanguage: string | undefined): string
     readonly lang: string
 }
-declare var autoFlowSelector: { count(selector: string): number; unique(selector: string): boolean; query(selector: string): Element | null; selectorFor(el: Element): string }
+declare var autoFlowSelector: { count(selector: string): number; unique(selector: string): boolean; query(selector: string): Element | null; selectorFor(el: Element): string; eventTarget(e: Event): Element; controlFor(el: Element, action: string, path?: EventTarget[]): { el: Element; found: boolean }; nameOf(el: Element): string }
 /** overlay.js: the on-page toast, bar and step rows shared by the player, the recorder and the picker. */
 declare var autoFlowOverlay: {
     COLORS: Record<string, string>
@@ -54,14 +67,27 @@ declare var autoFlowOverlay: {
     svgIcon(name: "pause" | "play" | "close"): SVGSVGElement
     iconButton(name: "pause" | "play" | "close", label: string, onClick: () => void): HTMLButtonElement
     textButton(text: string, css: string, onClick: () => void, once?: boolean): HTMLButtonElement
-    stepRow(text: string, ms: number, mark?: string): { line: HTMLElement; mark: HTMLElement | null; text: HTMLElement; time: HTMLElement }
-    bar(text: string, onStop: () => void, onPause?: () => void): AutoFlowBar
+    stepText(action: string, n: number, selector: string): (string | HTMLElement)[]
+    stepRow(text: string | (string | HTMLElement)[], ms: number, mark?: string): { line: HTMLElement; mark: HTMLElement | null; text: HTMLElement; time: HTMLElement }
+    outline(): { box: HTMLElement; to(el: Element | null): void }
+    nameTag(): { to(el: Element | null, text?: string): void }
+    scrollToView(el: Element, popupWidth?: number, popupHeight?: number): void
+    pointIn(el: Element): { x: number; y: number } | null
+    marker(): AutoFlowMarker
+    bar(text: string, onStop: () => void, onPause?: (() => void) | null): AutoFlowBar
 }
-declare var autoFlowRun: (steps: RunStep[], options?: { maxAttempts?: number; manual?: boolean; which?: PlayWhich; settings?: Partial<Settings>; onStep?: (ran: number) => void }) => Promise<"done" | "stopped" | "fix" | PlayFailure>
+/** left: it goes on in another document, or tab. */
+declare var autoFlowRun: ((steps: RunStep[], options?: RunOptions) => Promise<"done" | "stopped" | "fix" | "left" | PlayFailure>) & { follows?: true }
+/** autorun.js: the page's own, for a run that goes on in it. */
+declare var autoFlowAttempts: AttemptsTracker | undefined
+/** script.js, for autorun.js. own: whether a mouse event is a step's real click; last: such a click is the page's last input. */
+declare var autoFlowClick: { own(e: Event): boolean; last: boolean } | undefined
 declare var autoFlowStop: (() => void) | undefined
 
 interface Window {
     __autoFlowPlaying?: boolean
+    /** Ends the Esc listener of a run whose player waits for the page to load. */
+    __autoFlowEsc?: AbortController
     __autoFlowRecording?: boolean
     __autoFlowPicking?: boolean
     __autoFlowPickTarget?: PickTarget

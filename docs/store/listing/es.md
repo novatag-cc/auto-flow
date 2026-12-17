@@ -46,8 +46,10 @@ terms of `src/i18n/es.json`.
 > • Ejecutar lanza un flujo al momento, con una barra en la página que muestra cada paso, Pausar y
 >   Detener. Si un elemento nunca aparece, la ejecución se pausa en ese paso y ofrece abrir el flujo para
 >   corregirlo.
-> • La Ejecución automática empieza desactivada. Actívala en un flujo y Chrome te pide permitir Auto Flow
->   en ese sitio; desde entonces el flujo se ejecuta solo al cargar la página, y también cuando una app de
+> • Los pasos de clic son clics reales del ratón, enviados con el depurador de Chrome en la pestaña donde se
+>   ejecuta el flujo; por eso Chrome muestra un aviso mientras tanto. Si lo cancelas, sigue con clics simulados.
+> • La Ejecución automática empieza desactivada. Actívala en un flujo y desde entonces
+>   se ejecuta solo al cargar la página, y también cuando una app de
 >   una sola página pasa a esa dirección sin recargar. Se ejecuta un número limitado de veces seguidas,
 >   así que nunca entra en bucle.
 > • "Pausar todas las ejecuciones automáticas" las detiene todas a la vez.
@@ -61,7 +63,9 @@ terms of `src/i18n/es.json`.
 > • Los flujos cifrados con una clave que este perfil no tiene muestran un candado, Todos los registros
 >   indica cuántos flujos de una página están bloqueados y el icono de la barra de herramientas muestra
 >   "!" hasta que introduces la clave.
-> • Auto Flow no tiene acceso a ningún sitio hasta que activas la Ejecución automática en él.
+> • Auto Flow tiene acceso a todos los sitios, porque puedes guardar un flujo para cualquier página. Solo
+>   actúa donde ejecutas, grabas o eliges un elemento, y en las páginas de los flujos con la Ejecución
+>   automática activada. Chrome permite limitar ese acceso en los detalles de la extensión.
 > • Exportar guarda todos tus flujos en un archivo cifrado con una frase secreta; Importar añade los
 >   flujos de ese archivo sin cambiar los que ya tienes.
 >

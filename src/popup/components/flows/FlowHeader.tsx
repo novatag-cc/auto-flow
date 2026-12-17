@@ -1,16 +1,17 @@
 // A flow card's header: what the card shows open or closed. Runs in the side panel and the URL modal.
 import type {MouseEvent, ReactNode} from "react"
-import {ActionIcon, Box, Group, NumberInput, Stack, Switch, Text, TextInput, Tooltip, UnstyledButton} from "@mantine/core"
-import {IconChevronRight, IconLock, IconPlayerPlayFilled, IconPlayerRecordFilled, IconTrash} from "@tabler/icons-react"
+import {ActionIcon, Box, Button, Group, NumberInput, Stack, Switch, Text, TextInput, Tooltip, UnstyledButton} from "@mantine/core"
+import {IconChevronRight, IconLock, IconPlayerRecordFilled, IconTrash} from "@tabler/icons-react"
 import SiteTitle from "../SiteTitle.tsx"
 import LockedButton from "../LockedButton.tsx"
+import PlayIcon from "./PlayIcon.tsx"
 import {t} from "../../lib/i18n.ts"
 import {settings} from "../../lib/settings.ts"
 import {sitePattern} from "../../lib/records.ts"
 import {PENDING_AUTORUN_KEY} from "../../lib/keys.ts"
 import {useNarrow} from "../../hooks/useNarrow.ts"
 import type {FlowEditor} from "../../hooks/useFlowEditor.ts"
-import {CARD_ACTION, ICON, MULTILINE_TOOLTIP} from "../../theme.ts"
+import {ICON, MULTILINE_TOOLTIP} from "../../theme.ts"
 
 interface FlowHeaderProps {
     editor: FlowEditor
@@ -39,9 +40,9 @@ interface FlowHeaderProps {
 }
 
 /** [grip] | chevron | Auto-run switch | name (+ URL), then the step count and the card's actions:
- * Play and Delete while closed; max attempts and Record while open. */
+ * Delete and Play while closed; max attempts and Record while open. */
 export default function FlowHeader({editor, url, open, bodyId, onToggle, grip, showUrl, canPlay, playing, canRecord, recordLocked, locked, onPlay, onDelete, onRecord}: FlowHeaderProps) {
-    const {name, setName, nameToSave, enabled, setEnabled, attempts, setAttempts, attemptsChanged, setAttemptsChanged, origin, rows, touch, flush, warn} = editor
+    const {name, setName, nameToSave, enabled, setEnabled, attempts, setAttempts, attemptsChanged, setAttemptsChanged, rows, touch, flush, warn} = editor
     // The header area itself opens and closes the card; its controls keep their own clicks.
     function onHeaderClick(e: MouseEvent) {
         if (!(e.target as Element).closest("input, button, label, select, a, [data-no-toggle]")) onToggle()
@@ -51,8 +52,8 @@ export default function FlowHeader({editor, url, open, bodyId, onToggle, grip, s
         touch(true)
         if (!editor.autoSave) warn(t(on ? "flow.autorunOnSave" : "flow.autorunOffSave"))
     }
-    // Turning Auto-run on asks Chrome for access to this flow's site first, straight from the click
-    // (a user gesture): denied, the switch stays off. The request left in session storage lets the
+    // Turning Auto-run on asks Chrome for access to this flow's site first, straight from the click (a user
+    // gesture). Chrome only prompts when the user limited the extension's site access; denied, the switch stays off. The request left in session storage lets the
     // service worker finish the job if the side panel closes while Chrome asks.
     function switchAutorun(on: boolean) {
         if (!on) return setAutorun(false)
@@ -67,8 +68,7 @@ export default function FlowHeader({editor, url, open, bodyId, onToggle, grip, s
     const steps = rows.length
     const narrow = useNarrow() // the actions go on a line of their own
     const actions = {gap: narrow ? 8 : "md", wrap: "nowrap", flex: narrow ? "1 1 100%" : undefined, justify: "flex-end"} as const
-    const deleteLocked = <LockedButton label={t("common.deleteFlow")} Icon={IconTrash} color="danger" variant="subtle" onClick={onDelete}
-                                       size={CARD_ACTION.size} iconSize={ICON.lg}/>
+    const deleteLocked = <LockedButton label={t("common.deleteFlow")} Icon={IconTrash} color="danger" variant="subtle" onClick={onDelete}/>
     const stepCount = <Text size="sm" c="dimmed" className="nowrap" flex={narrow ? 1 : undefined}>{t("common.steps", {count: steps})}</Text>
     return (
         <Group className="flow-header" justify="space-between" wrap={narrow ? "wrap" : "nowrap"} gap={narrow ? 8 : 40} onClick={onHeaderClick}>
@@ -81,7 +81,7 @@ export default function FlowHeader({editor, url, open, bodyId, onToggle, grip, s
                     {/* The header itself toggles on click; this is the same for the keyboard and screen readers. */}
                     <UnstyledButton className="flow-toggle" aria-expanded={open} aria-controls={bodyId}
                                     aria-label={t(open ? "flow.collapse" : "flow.expand")} onClick={onToggle}>
-                        <IconChevronRight size={ICON.lg} className={"chevron" + (open ? " open" : "")}/>
+                        <IconChevronRight size={ICON.md} className={"chevron" + (open ? " open" : "")}/>
                     </UnstyledButton>
                     {/* No visible label: the tooltip says what it does, like the icon buttons. */}
                     <Tooltip {...MULTILINE_TOOLTIP} label={t(enabled ? "flow.autorunOnTip" : "flow.autorunOffTip")}>
@@ -91,7 +91,7 @@ export default function FlowHeader({editor, url, open, bodyId, onToggle, grip, s
                     </Tooltip>
                     <Stack gap={2} flex={1} miw={0}>
                         <Group gap={8} wrap="nowrap">
-                            <TextInput size="xs" w={narrow ? undefined : 220} flex={narrow ? 1 : undefined} value={name} aria-label={t("flow.name")} wrapperProps={{"data-no-toggle": true}}
+                            <TextInput w={narrow ? undefined : 220} flex={narrow ? 1 : undefined} value={name} aria-label={t("flow.name")} wrapperProps={{"data-no-toggle": true}}
                                        placeholder={t("flow.name")} spellCheck={false}
                                        onChange={e => {
                                            setName(e.currentTarget.value)
@@ -106,27 +106,21 @@ export default function FlowHeader({editor, url, open, bodyId, onToggle, grip, s
                     </Stack>
             </Group>
             {!open
-                ? <Group {...actions}>
+                ? <Group {...actions} wrap={narrow ? "wrap" : "nowrap"}>
                     {stepCount}
-                    {canPlay &&
-                        <Tooltip label={t(playing ? "common.playing" : "flow.playThis")}>
-                            <ActionIcon {...CARD_ACTION} aria-label={t(playing ? "common.playing" : "flow.playThis")}
-                                        loading={playing} onClick={onPlay}>
-                                <IconPlayerPlayFilled size={ICON.lg}/>
-                            </ActionIcon>
-                        </Tooltip>}
                     {locked
                         ? deleteLocked
-                        : <Tooltip label={t("common.deleteFlow")}>
-                            <ActionIcon {...CARD_ACTION} variant="subtle" color="danger" aria-label={t("common.deleteFlow")} onClick={onDelete}>
-                                <IconTrash size={ICON.lg}/>
-                            </ActionIcon>
-                        </Tooltip>}
+                        : <Button variant="subtle" color="danger" leftSection={<IconTrash size={ICON.md}/>}
+                                  aria-label={t("common.deleteFlow")} onClick={onDelete}>{t("common.delete")}</Button>}
+                    {canPlay &&
+                        <Button aria-label={t(playing ? "common.playing" : "flow.playThis")} onClick={onPlay}
+                                leftSection={<PlayIcon playing={playing}/>}>
+                            {t(playing ? "common.playing" : "common.play")}
+                        </Button>}
                 </Group>
-                : <Group {...actions}>
+                : <Group {...actions} wrap={narrow ? "wrap" : "nowrap"}>
                 {stepCount}
-                {origin &&
-                    <Group gap={8} wrap="nowrap" title={t("flow.attemptsTip")}>
+                <Group gap={8} wrap="nowrap" title={t("flow.attemptsTip")}>
                         <Text component="label" size="sm" c="dimmed" className="nowrap">{t("flow.maxAttempts")}</Text>
                         <NumberInput w={narrow ? 56 : 70} min={1} step={1} value={attempts} aria-label={t("flow.maxAttempts")} wrapperProps={{"data-no-toggle": true}}
                                      hideControls
@@ -141,16 +135,15 @@ export default function FlowHeader({editor, url, open, bodyId, onToggle, grip, s
                                          setAttempts(value) // an emptied or bad value becomes a real one, saved at once
                                          if (attemptsChanged) touch(true)
                                      }}/>
-                    </Group>}
+                </Group>
                 {canRecord &&
                     <Tooltip label={t("flow.record")}>
-                        <ActionIcon {...CARD_ACTION} color="record" aria-label={t("flow.record")} onClick={onRecord}>
-                            <IconPlayerRecordFilled size={ICON.lg}/>
+                        <ActionIcon variant="outline" color="record" aria-label={t("flow.record")} onClick={onRecord}>
+                            <IconPlayerRecordFilled size={ICON.md}/>
                         </ActionIcon>
                     </Tooltip>}
                 {recordLocked &&
-                    <LockedButton label={t("flow.recordLocked")}
-                                  size={CARD_ACTION.size} iconSize={ICON.lg}/>}
+                    <LockedButton label={t("flow.recordLocked")}/>}
                 {locked && deleteLocked}
             </Group>}
         </Group>

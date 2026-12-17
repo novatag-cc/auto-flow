@@ -6,7 +6,8 @@ import {onStorageChange} from "./useChromeStorage.ts"
 
 /** The Play running in that tab ("all" or "<url>\n<flowId>"), or null. Follows the run live, so the
  * side panel unlocks by itself when it ends. An entry the page doesn't confirm (left by a crash) is
- * dropped, so it can't lock the side panel for good. */
+ * dropped, so it can't lock the side panel for good. Not a recording's or a run's that goes on after a load:
+ * between two documents the page can't confirm it, and the service worker brings it back or drops it. */
 export function usePlaying(tabId: number | undefined): PlayWhich | null {
     const [which, setWhich] = useState<PlayWhich | null>(null)
     useEffect(() => {
@@ -16,7 +17,8 @@ export function usePlaying(tabId: number | undefined): PlayWhich | null {
         const stop = onStorageChange("session", key, entry => setWhich((entry as {which?: PlayWhich} | undefined)?.which ?? null))
         chrome.storage.session.get(key).then(async ({[key]: entry}) => {
             if (!entry) return
-            if (!await isPlaying(tabId)) return chrome.storage.session.remove(key)
+            const {recording, run} = entry as PlayingEntry
+            if (!recording && !run && !await isPlaying(tabId)) return chrome.storage.session.remove(key)
             // Read again: the run may have ended (and its change gone by) while the page was asked.
             const {[key]: now} = await chrome.storage.session.get(key)
             if (live) setWhich((now as {which?: PlayWhich} | undefined)?.which ?? null)

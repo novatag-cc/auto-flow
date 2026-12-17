@@ -11,6 +11,7 @@ import SiteAccessNotice from "../components/SiteAccessNotice.tsx"
 import StatusLine from "../components/StatusLine.tsx"
 import Toast from "../components/Toast.tsx"
 import EmptyState from "../components/EmptyState.tsx"
+import RateStars from "../components/RateStars.tsx"
 import {isLockedFlow, sharedFileListeners, useVault} from "../lib/vault.ts"
 import UrlRow from "../components/UrlRow.tsx"
 import ExportDialog from "../components/ExportDialog.tsx"
@@ -137,7 +138,7 @@ export default function RecordsPage() {
                     <Text fw={700} size="lg">{t("nav.records")}</Text>
                     {site &&
                         <Group>
-                            <Button size="xs" variant="light" rightSection={<IconX size={ICON.sm}/>} onClick={() => setSite(null)}
+                            <Button variant="light" rightSection={<IconX size={ICON.md}/>} onClick={() => setSite(null)}
                                     title={t("records.showAll")} aria-label={t("records.removeFilter", {site: new URL(site).host})}>
                                 {t("records.site", {site: new URL(site).host})}
                             </Button>
@@ -157,6 +158,7 @@ export default function RecordsPage() {
                         </UrlRow>)}
                 </Stack>}
             </Container>
+            <RateStars/>
 
             {notice && <Toast kind="success">{notice}</Toast>}
             {confirmDialog}

@@ -55,7 +55,7 @@ export default function AppHeader({isPanel = false, locked = false, page, onActi
     const menu = isPanel || narrow
     const PauseIcon = paused ? IconPlayerPlayFilled : IconPlayerPauseFilled
     const pauseLabel = t(paused ? "header.resumeAll" : "header.pauseAll")
-    const barButton = {size: "xs", variant: "subtle", color: "gray", px: 8} as const
+    const barButton = {variant: "subtle", color: "gray"} as const
     return (
         <Group className={"app-header" + (menu ? "" : " app-header-bar")} justify="space-between" wrap="nowrap">
             <Group gap={8} wrap="nowrap">
@@ -63,16 +63,16 @@ export default function AppHeader({isPanel = false, locked = false, page, onActi
                 <Text fw={700}>Auto Flow</Text>
             </Group>
             {!menu &&
-                <Group component="nav" aria-label={t("nav.pages")} gap={4} justify="center">
+                <Group component="nav" aria-label={t("nav.pages")} gap={4} justify="center" wrap="nowrap">
                     {PAGES.map(({page: name, label, Icon}) =>
                         <Button key={name} {...barButton} {...(name === page && {variant: "light", color: "blue", "aria-current": "page"})}
-                                leftSection={<Icon size={ICON.sm}/>} onClick={() => onAction(name)}>{t(label)}</Button>)}
+                                leftSection={<Icon size={ICON.md}/>} onClick={() => onAction(name)}>{t(label)}</Button>)}
                 </Group>}
             <Group className="app-header-end" gap={12} wrap="nowrap">
             {vaultLocked &&
                 <Tooltip {...MULTILINE_TOOLTIP} position="bottom-end" label={rich("header.lockedTip")}>
                     <ActionIcon color="orange" variant="light" aria-label={t("header.lockedLabel")} disabled={locked} onClick={askKey}>
-                        <IconLock size={ICON.lg}/>
+                        <IconLock size={ICON.md}/>
                     </ActionIcon>
                 </Tooltip>}
             {!isPanel &&
@@ -83,7 +83,7 @@ export default function AppHeader({isPanel = false, locked = false, page, onActi
                         {label: pauseLabel, Icon: PauseIcon, run: () => setPaused(!paused), disabled: paused === null},
                     ].map(({label, Icon, run, disabled}) =>
                         <Tooltip key={label} label={label} position="bottom">
-                            <ActionIcon color="gray" aria-label={label} disabled={disabled} onClick={run}><Icon size={ICON.lg}/></ActionIcon>
+                            <ActionIcon color="gray" aria-label={label} disabled={disabled} onClick={run}><Icon size={ICON.md}/></ActionIcon>
                         </Tooltip>)}
                 </Group>}
             <Tooltip {...MULTILINE_TOOLTIP} position="bottom-end" label={t(autoSave ? "header.autoSaveOn" : "header.autoSaveOff")}>
@@ -98,7 +98,7 @@ export default function AppHeader({isPanel = false, locked = false, page, onActi
                 <Menu position="bottom-end" withinPortal>
                     <Menu.Target>
                         <ActionIcon color="gray" aria-label={t("header.more")} title={t("header.more")}>
-                            <IconDotsVertical size={ICON.lg}/>
+                            <IconDotsVertical size={ICON.md}/>
                         </ActionIcon>
                     </Menu.Target>
                     <Menu.Dropdown>

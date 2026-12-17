@@ -120,11 +120,11 @@ export default function SettingsPage({onBack}: {onBack: () => void}) {
                         <Code fz="md" dir="ltr" aria-label={t(vault.passphrase ? "common.passphrase" : "settings.key")}>
                             {showKey ? shown(vault.code, vault.passphrase) : vault.passphrase ? "••••••••" : "••••-••••"}
                         </Code>
-                        <Button size="xs" variant="default" leftSection={showKey ? <IconEyeOff size={ICON.sm}/> : <IconEye size={ICON.sm}/>}
+                        <Button variant="default" leftSection={showKey ? <IconEyeOff size={ICON.md}/> : <IconEye size={ICON.md}/>}
                                 onClick={() => setShowKey(v => !v)}>{t(showKey ? "settings.hide" : "settings.show")}</Button>
                         <CopyButton value={shown(vault.code, vault.passphrase)}>
                             {({copied, copy}) =>
-                                <Button size="xs" variant="default" leftSection={copied ? <IconCheck size={ICON.sm}/> : <IconCopy size={ICON.sm}/>}
+                                <Button variant="default" leftSection={copied ? <IconCheck size={ICON.md}/> : <IconCopy size={ICON.md}/>}
                                         onClick={copy}>{t(copied ? "settings.copied" : "settings.copy")}</Button>}
                         </CopyButton>
                     </Group>
@@ -182,7 +182,7 @@ export default function SettingsPage({onBack}: {onBack: () => void}) {
                 </Modal>
                 <Group gap="sm">
                     <HostStatusLine status={status}/>
-                    <Button size="xs" variant="default" leftSection={<IconRefresh size={ICON.sm}/>} loading={status === null}
+                    <Button variant="default" leftSection={<IconRefresh size={ICON.md}/>} loading={status === null}
                             onClick={check}>{t("settings.testAgain")}</Button>
                 </Group>
                 {shareError && <Text c="red" size="sm">{shareError}</Text>}

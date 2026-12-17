@@ -3,7 +3,7 @@
 // (text fields AUTO_SAVE_DELAY after typing stops, or on blur; everything else at once); off, edits
 // stay on screen until Save (or the list's Save all, which bumps saveAllTick).
 import {useEffect, useRef, useState} from "react"
-import {applyEditor, originOf, updateRecords, urlMatches} from "../lib/records.ts"
+import {applyEditor, updateRecords, urlMatches} from "../lib/records.ts"
 import {settings} from "../lib/settings.ts"
 import {afterValuesSaved} from "../lib/vault.ts"
 import {TAB_ID} from "../lib/tab.ts"
@@ -27,8 +27,8 @@ export interface FlowEditorOptions {
     place: FlowPlace
     /** As listFlows gives it. */
     flow: Flow
-    /** The site's own max attempts, if it has one (else the Settings default shows). */
-    siteAttempts?: number
+    /** The flow's max attempts: its own, else its site's or the Settings default. */
+    maxAttempts: number
     /** The page under the side panel, or null (records page). */
     tabUrl: string | null
     autoSave: boolean | null
@@ -47,9 +47,8 @@ export interface FlowEditorOptions {
     needsKey?: boolean
 }
 
-export function useFlowEditor({flow, place, siteAttempts, tabUrl, autoSave, unsaved, saveAllTick, fix, onSaved, onDirtyChange, reveal}: FlowEditorOptions) {
+export function useFlowEditor({flow, place, maxAttempts, tabUrl, autoSave, unsaved, saveAllTick, fix, onSaved, onDirtyChange, reveal}: FlowEditorOptions) {
     const {url, created} = flow
-    const origin = originOf(url) // the attempts limit is per site, not per page
     const [rows, setRows] = useState<StepRow[]>(() => flow.steps.map(toRow)
         .map((row, i) => fix && i === fix.index ? {...row, invalid: {[fix.field]: fix.message}} : row))
     const [name, setName] = useState(() => flow.name || t("flow.defaultName", {n: 1})) // only pre-1.3 flows have no name, and each was its page's only one
@@ -57,10 +56,10 @@ export function useFlowEditor({flow, place, siteAttempts, tabUrl, autoSave, unsa
     const savedName = useRef(flow.name || t("flow.defaultName", {n: 1}))
     const nameToSave = () => name.trim() || savedName.current // a cleared name keeps the last one
     // "" while the field is empty.
-    const [attempts, setAttempts] = useState<number | string>(() => siteAttempts || settings.maxAttempts)
+    const [attempts, setAttempts] = useState<number | string>(maxAttempts)
     const [attemptsChanged, setAttemptsChanged] = useState(false)
-    // Its address changed to another site: that site's limit.
-    useEffect(() => { if (!attemptsChanged) setAttempts(siteAttempts || settings.maxAttempts) }, [origin])
+    // Changed elsewhere (e.g. the Settings default).
+    useEffect(() => { if (!attemptsChanged) setAttempts(maxAttempts) }, [maxAttempts])
     const [dirty, setDirty] = useState(!!unsaved)
     // Bumped on every edit, so a save that finishes after a newer edit doesn't mark it saved.
     const revision = useRef(0)
@@ -102,7 +101,7 @@ export function useFlowEditor({flow, place, siteAttempts, tabUrl, autoSave, unsa
         const savedAs = nameToSave()
         try {
             onSaved?.(await updateRecords(fresh => applyEditor(fresh, place.url, place.id,
-                {name: savedAs, steps, enabled, created, origin: originOf(place.url), maxAttempts: limit})), place)
+                {name: savedAs, steps, enabled, created, maxAttempts: limit})), place)
         } catch (err) {
             error(t("editor.cantSave", {reason: (err as Error).message}))
             return false
@@ -161,7 +160,7 @@ export function useFlowEditor({flow, place, siteAttempts, tabUrl, autoSave, unsa
         let first: string | null = null
         const marked = rows.map((row, i) => {
             const fields = missingFields(row)
-            if (fields.length && !first) first = t(fields[0] === "selector" ? "editor.selectorRequired" : "editor.valueRequired", {n: i + 1})
+            if (fields.length && !first) first = t(fields[0] === "value" ? "editor.valueRequired" : row.action === "redirect" ? "editor.addressRequired" : "editor.selectorRequired", {n: i + 1})
             return fields.length ? {...row, invalid: Object.fromEntries(fields.map(f => [f, true]))} : row
         })
         if (!first) return true
@@ -175,7 +174,7 @@ export function useFlowEditor({flow, place, siteAttempts, tabUrl, autoSave, unsa
     // report: error blocks a manual save; auto save only warns (report = warn).
     async function checkUnique(report = error) {
         if (!tabUrl || !urlMatches(tabUrl, url)) return true
-        const checked = rows.filter(r => r.selector.trim())
+        const checked = rows.filter(r => r.action !== "redirect" && r.selector.trim())
         let counts: number[]
         try {
             // Serialized into the page, so it can't use selector.js: a copy of its count().
@@ -203,9 +202,10 @@ export function useFlowEditor({flow, place, siteAttempts, tabUrl, autoSave, unsa
         checked.forEach((row, i) => {
             if (counts[i] >= 0 && counts[i] <= 1) return
             bad.add(row.id)
+            const n = rows.indexOf(row) + 1
             if (!problem) problem = counts[i] < 0
-                ? t("editor.invalidSelector", {n: i + 1})
-                : t("editor.notUnique", {n: i + 1, count: counts[i]})
+                ? t("editor.invalidSelector", {n})
+                : t("editor.notUnique", {n, count: counts[i]})
         })
         setRows(rs => rs.map(r => bad.has(r.id) ? {...r, invalid: {selector: true}} : r))
         if (problem) report(problem)
@@ -217,7 +217,7 @@ export function useFlowEditor({flow, place, siteAttempts, tabUrl, autoSave, unsa
     const dropPending = () => { pending.current = null }
 
     return {
-        autoSave, origin, rows, setRows, name, setName, nameToSave, enabled, setEnabled,
+        autoSave, rows, setRows, name, setName, nameToSave, enabled, setEnabled,
         attempts, setAttempts, attemptsChanged, setAttemptsChanged, dirty, feedback, error, warn,
         touch, update, save, flush, saveNow, checkUnique, flowTarget, dropPending, hold,
     }

@@ -26,6 +26,46 @@ const click = sel => ({action: "click", selector: sel, value: "", delay: 0});
     assert.deepEqual(plain(r.autorunSteps({...data, ...patch}, "https://p.com")).map(s => s.selector), ["#b", "#old", "#a"], "and run in it")
 }
 
+// Links: where a flow continues. They follow deletes and moves, and records without them read as before.
+{
+    const [a, b] = ["https://p.com/a", "https://p.com/b"]
+    const A = {url: a, id: "a"}, B = {url: b, id: "b"}
+    const data = {flows: {
+        [a]: {a: {name: "A", created: 1, steps: [click("#a")], next: B}},
+        [b]: {b: {name: "B", created: 5, steps: [click("#b")], disabled: true}},
+    }}
+    const of = (d, id) => plain(r.listFlows(d)).find(f => f.id === id)
+    assert.deepEqual(of(data, "a").next, B)
+    const noB = {...data, ...r.deleteFlow(data, b, "b")}
+    assert.equal(plain(noB).flows[a].a.next, undefined, "deleting B removes A's reference")
+    assert.equal(plain({...data, ...r.deleteUrl(data, b)}).flows[a].a.next, undefined)
+    assert.equal(of({...data, ...r.deleteFlow(data, a, "a")}, "b").steps.length, 1, "deleting A leaves B")
+    const moved = {...data, ...r.moveUrl(data, b, "https://p.com/new").patch}
+    assert.deepEqual(of(moved, "a").next, {url: "https://p.com/new", id: "b"})
+    assert.equal(of({...data, ...r.linkFlow(data, A, null)}, "a").next, undefined)
+    const {flow, patch} = r.addLinkedFlow(data, A, b, "New")
+    const added = {...data, ...patch}
+    assert.deepEqual(of(added, "a").next, {url: b, id: flow.id})
+    assert.deepEqual([of(added, flow.id).created > 5, of(added, flow.id).disabled, of(added, "b").steps.length], [true, true, 1])
+    assert.equal(plain(r.runFlows(data, [A, B], a)).a.next, b)
+    assert.deepEqual(plain(r.importRecords({}, data)).flows, plain(data.flows), "an import keeps it")
+    assert.equal(r.isRecords(data), true)
+    assert.equal(r.isRecords({flows: {[a]: {a: {steps: [], next: "x"}}}}), false)
+    const redirect = {action: "redirect", selector: "/b", value: "", delay: 0, target: "blank"}
+    assert.equal(r.isRecords({flows: {[a]: {a: {steps: [redirect]}}}}), true)
+    assert.deepEqual(plain(r.listFlows({flows: {[a]: {a: {steps: [redirect]}}}}))[0].steps, [redirect])
+}
+
+// What a redirect may open.
+{
+    const page = "https://p.com/a/b?q=1"
+    for (const [address, href] of [
+        ["https://x.com/y", "https://x.com/y"], ["http://localhost:3000", "http://localhost:3000/"], ["/c?x=1", "https://p.com/c?x=1"], [" /c ", "https://p.com/c"],
+        ["javascript:alert(1)", null], ["JaVaScRiPt:alert(1)", null], ["data:text/html,x", null], ["file:///x", null], ["//x.com/y", null], ["/\\\\x.com", null],
+        ["https://u:p@x.com", null], ["c", null], ["", null], ["https://", null], ["chrome://settings", null],
+    ]) assert.equal(r.redirectUrl(address, page), href, address)
+}
+
 // The site a page key's auto-run asks access for, wildcards included; one per site with an enabled flow.
 {
     for (const [key, pattern] of [
@@ -51,12 +91,6 @@ const click = sel => ({action: "click", selector: sel, value: "", delay: 0});
     const wild = {flows: {"https://*.e.com/*": {w: {steps: [], disabled: true}}, "*": {x: {steps: [], disabled: true}}}}
     assert.deepEqual(plain(r.flowSites(wild, "https://pr-1.e.com/x")), ["https://*.e.com/*"], "wildcards too; not an address that names no site")
     assert.deepEqual(plain(r.flowSites(wild, "https://e.org/x")), [])
-    for (const [wide, narrow, covers] of [
-        ["https://*.a.com/*", "https://x.a.com/*", true], ["https://*.a.com/*", "https://a.com/*", true], ["https://*.a.com/*", "https://*.x.a.com/*", true],
-        ["https://x.a.com/*", "https://*.a.com/*", false], ["https://*.a.com/*", "https://xa.com/*", false], ["https://*.a.com/*", "http://x.a.com/*", false],
-        ["*://a.com/*", "https://a.com/*", true], ["https://a.com/*", "*://a.com/*", false], ["*://*/*", "http://a.com:81/*", true],
-        ["https://a.com/*", "https://a.com:81/*", true], ["https://a.com:81/*", "https://a.com/*", false], ["https://a.com/*", "https://b.com/*", false],
-    ]) assert.equal(r.siteCovers(wide, narrow), covers, `${wide} covers ${narrow}`)
 }
 
 // Wildcard addresses: a "*" never lets a key leave the site it names.
@@ -109,13 +143,12 @@ for (const [key, yes, no] of [
     assert.deepEqual(Object.keys(patch.flows).sort(), ["https://*.a.com/*", "https://b.com", "https://c.com"])
     assert.deepEqual([patch.flows["https://b.com"], patch.flows["https://c.com"]["0"].steps, patch.autos], [data.flows["https://b.com"], ["#legacy"], {}], "the rest is untouched")
     assert.equal(JSON.stringify(data), before, "what was read isn't changed")
-    // The site's max attempts come along, and stay for the flows left on that site.
-    assert.deepEqual(patch.maxAttempts, {"https://b.com": 2, [r.originOf("https://*.a.com/*")]: 4})
-    const limits = (from, to, maxAttempts) => plain(r.moveUrl({flows: {"https://a.com/x": {}, "https://a.com/y": {y: {}}}, maxAttempts}, from, to).patch.maxAttempts ?? null)
-    assert.deepEqual(limits("https://a.com/x", "https://d.com", {"https://a.com": 4}), {"https://a.com": 4, "https://d.com": 4})
-    assert.deepEqual(limits("https://a.com/x", "https://d.com", {"https://a.com": 4, "https://d.com": 6}), {"https://a.com": 4, "https://d.com": 6})
+    // The limit the site had (before 1.6.9) becomes each moved flow's own; it stays only for flows left there.
+    assert.deepEqual(patch.maxAttempts, {"https://b.com": 2, m: 4, n: 4, [ids["0"]]: 4})
+    const limits = (from, to, maxAttempts) => plain(r.moveUrl({flows: {"https://a.com/x": {x: {}, "0": {}}, "https://a.com/y": {y: {}}}, maxAttempts}, from, to).patch.maxAttempts ?? null)
+    assert.deepEqual(limits("https://a.com/x", "https://d.com", {"https://a.com": 4, x: 9}), {"https://a.com": 4, x: 9, "https://d.com\n0": 4})
+    assert.deepEqual(limits("https://a.com/x", "https://d.com", {"https://d.com": 6, "https://a.com/x\n0": 2}), {"https://d.com": 6, "https://d.com\n0": 2})
     assert.equal(limits("https://a.com/x", "https://a.com/z", {"https://a.com": 4}), null, "same site")
-    assert.equal(limits("https://a.com/x", "*://*.a.com/*", {"https://a.com": 4}), null, "no site to save it under")
     assert.deepEqual(plain(r.moveUrl({}, "https://a.com", "https://b.com")), {ids: {}, patch: {flows: {}, autos: {}, disabled: {}}}, "nothing saved there")
     // Folding in records that still have the old address doesn't bring it back.
     const moved = {flows: {"https://a.com/x": {m: x.m}}}
@@ -176,13 +209,22 @@ assert.deepEqual(plain(r.autorunSteps(old, "https://b.com/login")), [], "an old 
 
 // Save in an editor writes that flow only, and migrates the old records it reads.
 const steps = [click("#x")]
-const saved = plain(r.applyEditor(data, "https://a.com", "id-late", {name: "Renamed", steps, enabled: false, created: 20, origin: "https://a.com", maxAttempts: null}))
+const saved = plain(r.applyEditor(data, "https://a.com", "id-late", {name: "Renamed", steps, enabled: false, created: 20, maxAttempts: null}))
 assert.deepEqual(saved.flows["https://a.com"]["id-late"], {name: "Renamed", steps, created: 20, disabled: true})
 assert.deepEqual(saved.flows["https://a.com"]["0"], data.flows["https://a.com"]["0"], "other flows of the page untouched")
 assert.deepEqual(saved.flows["https://legacy.com"], {"0": {steps: [click("#legacy")], created: 0}})
 assert.deepEqual([saved.autos, saved.disabled, saved.maxAttempts], [{}, {}, undefined])
-assert.deepEqual(plain(r.applyEditor(data, "https://a.com", "0", {name: "F", steps: [], enabled: true, created: 0, origin: "https://a.com", maxAttempts: 4})).maxAttempts,
-    {"https://a.com": 4}, "a changed limit is written per site")
+assert.deepEqual(plain(r.applyEditor(data, "https://a.com", "0", {name: "F", steps: [], enabled: true, created: 0, maxAttempts: 4})).maxAttempts,
+    {"https://a.com": 2, "https://a.com\n0": 4}, "a changed limit is that flow's only")
+{
+    const limits = {"https://a.com": 2, "id-late": 5, "https://a.com\n0": 4, "https://*.b.com": 7}
+    const of = (url, id, page) => r.flowAttempts(limits, {url, id}, page)
+    assert.deepEqual([of("https://a.com", "id-late"), of("https://a.com", "0"), of("https://a.com", "id-off"), of("https://other.com", "0")], [5, 4, 2, undefined])
+    assert.deepEqual([of("https://*.b.com/*", "w", "https://x.b.com/p"), of("https://*.b.com/*", "w", "https://a.com/p")], [7, 2], "the page's site, then the flow's")
+    assert.deepEqual(plain(r.deleteFlow({...data, maxAttempts: limits}, "https://a.com", "id-late").maxAttempts), {"https://a.com": 2, "https://a.com\n0": 4, "https://*.b.com": 7})
+    assert.deepEqual(plain(r.deleteUrl({...data, maxAttempts: limits}, "https://a.com").maxAttempts), {"https://a.com": 2, "https://*.b.com": 7})
+    assert.equal(r.deleteFlow(data, "https://a.com", "id-late").maxAttempts, undefined)
+}
 assert.deepEqual(plain(r.applyEditor(data, "https://a.com", "0", {name: "F", steps: [], enabled: true, created: 0})).flows["https://a.com"]["0"],
     {name: "F", steps: [], created: 0}, "no steps keeps the flow")
 assert.deepEqual(plain(r.applyEditor({}, "https://new.com/p", "n1", {name: "Flow 1", steps, enabled: true, created: 7})),

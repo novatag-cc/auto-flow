@@ -52,14 +52,18 @@ of clicks and typed values.
   field with a value, and finds its element with a CSS selector. A step waits its delay after the previous
   one (the first counts from page load), then waits for its element and acts. A page can have several
   flows, which run top to bottom (the order can be changed by dragging, or with Alt+Arrow Up/Down on a focused grip).
-- **Auto-run vs Play**: a flow with Auto-run on runs by itself when its page loads (or the site moves to it without a reload), at most "max attempts"
-  times in a row in one tab, so a page that keeps reloading doesn't loop. Play runs the page's Auto-run flows,
+- **Auto-run vs Play**: a flow with Auto-run on runs by itself when its page loads (or the site moves to it without a reload), unless it
+  already reached its "max attempts in a row". An attempt counts only when the flow itself made the page load
+  again: a navigation up to 10 seconds after the flow's click or fill, with no click or key of yours in between. So a page that
+  keeps reloading doesn't loop, and reloading it yourself (or following a link) starts from 0. Each flow has its
+  own limit and count: one that reached it isn't played, the bar on the page names it, and the others still are. Play runs the page's Auto-run flows,
   or a single flow, right away.
-- **Site access only where you allow it**: Auto-run is off for a new flow. Turning it on asks Chrome for
-  access to that flow's site; if you decline, it stays off. Play, Record and Target need no site access:
-  they work on the open tab when you click the icon (`activeTab`). A notice offers to allow the sites of
-  saved flows without access, which doesn't turn Auto-run on. Turning Auto-run off keeps a site's access; it
-  is given back when the site has no saved flow left.
+- **Site access**: Chrome gives Auto Flow access to every site when it is installed, since a flow can be saved
+  for any page. Auto-run is off for a new flow, and its script is registered only for the sites of the flows
+  with Auto-run on. You can limit the access in the extension's details in Chrome: Play, Record and Target
+  then still work on the open tab when you click the icon (`activeTab`), and turning Auto-run on asks for that
+  flow's site. A notice also offers to allow the sites of saved flows without access, which doesn't turn
+  Auto-run on.
 - **Encrypted fill values**: when Auto Flow is installed it makes an encryption key for that Chrome profile,
   with no prompt: 8 characters (letters and digits, no 0/O/1/I), shown as `XXXX-XXXX` in Settings with Show
   and Copy. Every fill value is stored encrypted (AES-GCM, 256-bit, a random IV per value) with a key derived
@@ -75,15 +79,35 @@ of clicks and typed values.
   closed until the situation changes. While something is locked, the toolbar icon shows a "!" badge. Settings can generate a new key (what this profile can read is encrypted again; other profiles then
   enter the new key) or lock the profile. Keep a copy of the key: it can't be recovered.
 - **Record**: replaces a flow's steps with what you do on the page. Each click becomes a click step and
-  each edited field a fill step with its final value. Stop with the bar's button or Esc.
+  each edited field a fill step with its final value. Stop with the bar's button or Esc. When the page reloads (a recorded
+  click did it, or you) the recording goes on with the steps so far, and Auto-run waits. At another address, in the same tab or in a new one the recorded
+  click opened, it goes on in a new flow made for that page, linked from the previous one. If Auto Flow can't act there, it ends
+  with the steps kept.
+- **Flows on several pages**: a flow can continue in one of another page (a line under it shows which, and a line above a flow shows the ones that lead to it; its trash icon removes the link, and dragging its grip, or Alt+Arrow Up/Down on it, moves the link to another flow of the list). Play goes on after a page
+  loads: in the same flow when the page only reloaded, or in the linked one, with the new page's Auto-run flows, in the list's
+  order (drag a flow to change it). The linked flow runs even with its Auto-run off. If another address opens, the run pauses
+  with the error and nothing is filled. The max attempts in a row also stop flows that lead to each other in circles.
+- **Redirect**: a step that opens an address (http, https or a path of the same site), in the same tab (`self`) or in a new one
+  (`blank`). The steps after it run on the page it opened; the line under the flow links the flow to go on with there.
 - **Target**: the target icon next to a step's selector lets you pick the element by clicking it on the
-  page. A selector must match exactly one element.
-- **On-page player bar**: a run started with Play shows a bar at the top of the page with the step list,
-  Pause/Resume and Stop (Esc also stops). While it plays, clicks on the page are blocked. If a step's
-  element never shows up, the run pauses on that step and offers "Open flow to fix". On page load
-  (Auto-run) there is no bar: a missing element is skipped after the step timeout.
+  page. The outline shows the element it will take, with its name: the button, link or field around the mouse, or
+  the one inside its wrapper. A selector must match exactly one element. In the side panel, an empty selector field starts it by
+  itself when it gets the focus (Add step's new one included). The
+  panel stays usable meanwhile: typing in the field, or using anything else in the panel, ends Target. Esc or Stop
+  cancels it and puts the cursor back in the field, to type.
+- **On-page player bar**: every run, started with Play or by Auto-run (the bar then says so), shows a bar at the top of the
+  page with the step list, Pause/Resume and Stop (Esc also stops, in the page or in the side panel). While it plays, clicks on
+  the page are blocked and the side panel is locked. Each step's element is scrolled into view and outlined as it runs. If it
+  never shows up, the run pauses on that step with the error and offers "Open flow to fix"; no step is skipped, and the page's
+  next flows wait. If a single-page app moves to another URL during an auto-run, that run ends and the new URL's
+  flows play, unless the flow playing is for the new URL too (an address with `*`), which goes on.
+- **Real clicks**: a click step is a real mouse click on its element, sent through Chrome's debugger (`chrome.debugger`),
+  so pages react as they do to yours. Chrome shows a notice in every window of the profile ("Auto Flow started debugging this
+  browser") while a run clicks. When the real click can't be done, the step uses a simulated one (`element.click()`) and its
+  row says why: you pressed Cancel in that notice (the rest of the run is simulated), Chrome refused it or didn't answer, something
+  covers the element, or the tab isn't in view. A click is never sent twice: if Chrome doesn't confirm a press, it isn't repeated.
 - **Side panel or popup**: the toolbar icon opens Auto Flow in Chrome's side panel, next to the page it was clicked on;
-  "Open Auto Flow in" in Settings switches to a popup. On another site the panel asks for a new click on the icon.
+  "Open Auto Flow in" in Settings switches to a popup. If you limited its site access in Chrome, the panel asks for a new click on the icon on another site.
 - **Pause all**: "Pause all auto-runs" in Auto Flow's ⋮ menu or the extension page's top bar stops every flow from running on page load, on every
   site, in this Chrome profile. Play still works. Resume from the same place or the yellow notice.
 - **Languages**: English, 简体中文, हिन्दी, Español, Français, العربية, Português (Brasil), Русский, Deutsch,
@@ -91,8 +115,8 @@ of clicks and typed values.
   one of these (English otherwise); "Language" in Settings changes it, for the extension's pages and its bar on
   web pages. A language a previous version had and this one doesn't (Bengali and Urdu until 1.6.0) is replaced
   the same way.
-- **Settings**: defaults for new steps' delay (100 ms), max attempts per site (3) and step timeout
-  (10 s). A site can override max attempts.
+- **Settings**: defaults for new steps' delay (100 ms), max attempts in a row per flow (3) and step timeout
+  (10 s, after which the run pauses with the error). Each flow can set its own max attempts; one without it uses the limit its site had before 1.6.9, if any.
 - **Encrypted Export / Import**: Export saves every flow to one `.json` file encrypted with AES-GCM
   (256-bit) under a key derived from your passphrase (PBKDF2-SHA-256, 600,000 iterations); the values are
   decrypted with this profile's key first, so the file needs only its passphrase. Without the passphrase the
@@ -113,17 +137,19 @@ From `src/match.js`:
   `https://example.com/app/*` covers every page under `/app/`. In the site it never leaves the host name:
   `https://*.example.com/*` covers every page of `example.com` itself and of its subdomains, and no other
   site. Those flows also show on every page they match.
-- Site access is per site, so a wildcard key asks for its whole site: `*` as the scheme means
-  http and https, `*.example.com` the domain and its subdomains, `*` alone every site. A `*` anywhere else in
-  the host asks for the subdomains of the domain after it (`https://pr-*.example.com/…` for `*.example.com`);
-  without a domain there (`https://ex*.com/…`) the flow can only run with Play.
+- Auto-run is registered for a flow's whole site, and the flow runs only on the pages it matches. For a
+  wildcard key, `*` as the scheme means http and https, `*.example.com` the domain and its subdomains, `*`
+  alone every site. A `*` anywhere else in the host registers the subdomains of the domain after it
+  (`https://pr-*.example.com/…` registers `*.example.com`); without a domain there (`https://ex*.com/…`) the
+  flow can only run with Play.
 
-### Updating from 1.5.49 or older
+### Updating from an older version
 
-Older versions had access to every site. On the update that access is given back. Flows keep their
-Auto-run switch, and Auto Flow's side panel (or popup) and the records page show a notice with the sites Auto Flow
-can't access yet and **Allow access to these sites**, which asks for all of them in one prompt. Until
-then those flows only run with Play. Fill values saved before encryption existed are encrypted the next
+Versions 1.5.50 to 1.6.4 asked for access site by site. 1.6.5 needs access to every site, so Chrome turns
+Auto Flow off on that update until you accept the new permission. Flows are kept, and those with Auto-run on
+then run by themselves on their pages, also on sites that had no access before.
+
+Fill values saved before encryption existed are encrypted the next
 time a page opens; records from before per-profile keys (one shared key, values `enc:v1:`) are read as
 they are and stored in the new shape on the next save, without decrypting anything.
 
@@ -249,8 +275,8 @@ The shared data file is `.config/auto-flow/rules.json` in your home folder on ev
 Coding agents like Claude Code and Codex don't type credentials into sign-in forms, and you
 shouldn't have to paste them into a chat. With Auto Flow you record the sign-in once yourself, as a
 flow. When the agent's task needs a signed-in page, it plays that flow, without ever seeing the
-values: they stay encrypted in the extension, and the agent can only list the flows saved for a page
-and start one by its id, through Chrome's debugging port.
+values: they stay encrypted in the extension. Through Chrome's debugging port, the extension only lists the
+flows saved for a page, with each step's action, selector and delay but never its value, and starts one by its id.
 
 The same works for any other saved flow, e.g. preparing a screen before a test (closing a banner,
 picking a filter, opening a dialog).
@@ -268,9 +294,9 @@ picking a filter, opening a dialog).
    while it is open, so keep it to a profile made for this.
 2. In that profile, install Auto Flow and record the flows the agent will use (or bring them in with
    Import, Chrome sync or [the local app](#share-flows-between-chrome-profiles-optional-local-app)).
-3. Give Auto Flow access to each site the agent plays flows on: turn Auto-run on for a flow there, or
-   allow the site when the notice offers it. A run started by the agent isn't a click on the toolbar
-   icon, so it needs that access (otherwise it ends with `NO ACCESS`).
+3. Keep Auto Flow's access to the sites the agent plays flows on. It has access to every site unless you
+   limited it in Chrome; a run started by the agent isn't a click on the toolbar icon, so without that
+   access it ends with `NO ACCESS`.
 
 ### Commands
 
@@ -299,11 +325,12 @@ It prints one result and exits with 0 on success (`DONE`, or the list), 1 on any
 | Output | Meaning |
 | --- | --- |
 | `FAILED step <n>/<total>: <reason>` | A step's element never showed up |
-| `NAVIGATED after <ran>/<total> steps` | The page loaded another document before the flow ended |
+| `NAVIGATED after <ran>/<total> steps` | The page went elsewhere by itself before a step ran |
+| `HOST NOT ALLOWED` | The page's host needs `--host`, or the flow went to another one: nothing ran there |
 | `STOPPED`, `TIMEOUT` | Stopped on the page, or still running after 5 minutes |
 | `LOCKED` | The flow's values use another profile's encryption key: enter it in Auto Flow |
 | `NO ACCESS` | Auto Flow has no access to that site (see Set up, step 3) |
-| `FLOW NOT FOUND`, `NO STEPS`, `BUSY`, `TAB MOVED` | Wrong id, empty flow, already recording or playing, or the tab left that URL |
+| `FLOW NOT FOUND`, `NO STEPS`, `BUSY`, `TAB MOVED` | Wrong id, empty flow, already recording or playing (an auto-run going on or paused too), or the tab left that URL |
 | `NO TAB`, `SEVERAL TABS` | No tab, or more than one, open at that URL |
 | `NO DEBUG PORT` | No Chrome is listening on that port |
 | `EXTENSION NOT FOUND`, `EXTENSION TOO OLD` | Auto Flow isn't installed and enabled in that tab's profile, or needs an update |
@@ -315,10 +342,9 @@ one).
 ### Limitations
 
 - It only plays flows you saved. It can't create or edit a flow, and it can't read the values.
-- A run ends when the page loads another document. A sign-in that spans several pages (e.g. the
-  username on one page, the rest on the next) needs one flow per page: play the first, wait for the tab
-  to reach the next page, then play the flow saved for it. Sites that change pages without a reload
-  keep the run going.
+- A run goes on when the page loads again, and into the linked flow of the next page. It stays on the local
+  hosts, the tab's own host and the one given with `--host`: a link, redirect or new tab to any other host
+  ends it before any step runs there.
 - The tab must already be open at that exact URL, in one tab. The agent opens or navigates the tab
   itself (e.g. with its own browser tool on the same Chrome), then calls the script.
 
@@ -356,8 +382,9 @@ src/
   i18n/                One dictionary per language (<code>.json); the pages bundle them
   messages.js          Generated from i18n/ (npm run build): the on-page texts for the worker and content scripts
   overlay.js           On-page toast, bar, buttons and step rows shared by the player, recorder and picker
-  selector.js          Counts a selector's matches and builds a unique CSS selector for an element
-  script.js            The runner: plays steps (manual runs show the step list under the bar)
+  selector.js          Counts a selector's matches and builds a unique CSS selector for an element,
+                       and finds the control meant by the element under the mouse
+  script.js            The runner: plays steps (with the step list under the bar)
   autorun.js           Content script (registered per allowed site): asks the worker for the page's decrypted steps and runs them
   recorder.js          Record mode
   picker.js            Target (element picker)
@@ -441,9 +468,11 @@ scripts can't read it. Since Chrome can only store it as plain bytes there, anyo
 profile's files can read the values; what the key protects is the synced copy, the local app's file,
 export files and your other profiles.
 
-Permissions: `storage`, `scripting`, `contextMenus` and `activeTab` (Play, Record and Target on the tab
-you clicked the icon on). Host access is optional and asked per site, only when you turn on Auto-run for a
-flow there. `nativeMessaging` is optional too, asked by "Share flows between profiles".
+Permissions: `storage`, `scripting`, `contextMenus`, `activeTab` (Play, Record and Target on the tab
+you clicked the icon on, when you limited the site access) and access to every site (`*://*/*`), since a flow
+can be saved for any page. `debugger` sends the mouse click of a step, and nothing else: the service
+worker attaches to the tab that is playing at its first click, sends only mouse events at that element, reads nothing from
+the page through it, and detaches when the run ends. Chrome doesn't allow it as an optional permission. `nativeMessaging` is optional, asked by "Share flows between profiles".
 
 A search of `src/` for `fetch(`, `XMLHttpRequest`, `WebSocket`, `sendBeacon` and `http(s)://` URLs finds
 no network calls. (`agent/autoflow.mjs` is not part of the extension: it only talks to Chrome's debugging

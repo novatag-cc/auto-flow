@@ -31,7 +31,7 @@ export default function UrlModal({url, data, onClose}: UrlModalProps) {
             {url &&
                 <UrlFlows url={url} initialData={data} onWrite={() => { wrote.current = true }} extra={
                     <ActionIcon color="gray" title={t("common.close")} aria-label={t("common.close")} onClick={close}>
-                        <IconX size={ICON.lg}/>
+                        <IconX size={ICON.md}/>
                     </ActionIcon>}/>}
         </Modal>
     )

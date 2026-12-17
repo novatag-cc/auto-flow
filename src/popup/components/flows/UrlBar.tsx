@@ -1,8 +1,9 @@
 // The URL screen's bar: the page and its page-level actions. Runs in the side panel, the URL modal and the records page.
 import type {ReactNode} from "react"
-import {Button, Group, Loader, Stack, Text} from "@mantine/core"
-import {IconEraser, IconPlayerPlayFilled, IconPlus} from "@tabler/icons-react"
+import {ActionIcon, Button, Center, Group, Stack, Text, Tooltip} from "@mantine/core"
+import {IconEraser, IconPlus} from "@tabler/icons-react"
 import AddressField from "./AddressField.tsx"
+import PlayIcon from "./PlayIcon.tsx"
 import {OpenInTab} from "../SiteTitle.tsx"
 import {useNarrow} from "../../hooks/useNarrow.ts"
 import {t} from "../../lib/i18n.ts"
@@ -20,7 +21,7 @@ interface UrlBarProps {
     count: number
     /** The saved flows of address. */
     ownCount: number
-    /** Play All Flows is running. */
+    /** Play all is running. */
     playingAll: boolean
     /** Add flow works once the records were read. */
     canAdd: boolean
@@ -31,39 +32,44 @@ interface UrlBarProps {
     extra: ReactNode
 }
 
-/** "This page · n flows" over the address; Clear all, Play All Flows, Add flow. */
+/** "This page · n flows" over the address; Clear all, Play all, Add flow. */
 export default function UrlBar({address, addressLocked, onAddressChange, tabUrl, count, ownCount, playingAll, canAdd, onClearAll, onPlayAll, onAdd, extra}: UrlBarProps) {
     const narrow = useNarrow()
-    const size = narrow ? "xs" : "sm"
     return (
-        <Group className="url-bar" justify="space-between" wrap={narrow ? "wrap" : "nowrap"} gap={narrow ? 8 : "md"}>
-            <Stack gap={2} flex={narrow ? "1 1 100%" : 1} miw={0}>
-                <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-                    {t(tabUrl ? "bar.thisPage" : "bar.page", {count})}
-                </Text>
-                {/* In the side panel that page is the open tab: no link to open it again. */}
-                <Group gap={6} wrap="nowrap" align="flex-start">
-                    <AddressField address={address} tabUrl={tabUrl} locked={addressLocked} onChange={onAddressChange}/>
-                    {!tabUrl && <OpenInTab url={address}/>}
-                </Group>
-            </Stack>
-            <Group gap={8} wrap="wrap" flex={narrow ? 1 : undefined} justify="flex-end">
-                {/* Clear all and Play All Flows only show when there is a flow to act on. */}
+        <Stack className="url-bar" gap={2}>
+            <Text size="xs" c="dimmed" fw={700} tt="uppercase">
+                {t(tabUrl ? "bar.thisPage" : "bar.page", {count})}
+            </Text>
+            {/* Aligned at the top, as the field's error grows it downwards: the buttons next to it are centered
+                in boxes as tall as its input (30). */}
+            <Group justify="space-between" align="flex-start" wrap={narrow ? "wrap" : "nowrap"} gap={narrow ? 8 : "md"}>
+            {/* In the side panel that page is the open tab: no link to open it again. */}
+            <Group gap={6} wrap="nowrap" align="flex-start" flex={narrow ? "1 1 100%" : 1} miw={0}>
+                <AddressField address={address} tabUrl={tabUrl} locked={addressLocked} onChange={onAddressChange}/>
+                {!tabUrl && <Center h={30}><OpenInTab url={address}/></Center>}
+            </Group>
+            <Group gap={8} wrap={narrow ? "wrap" : "nowrap"} mih={narrow ? undefined : 30} flex={narrow ? 1 : undefined} justify="flex-end">
+                {/* Clear all and Play all only show when there is a flow to act on. */}
                 {ownCount > 0 &&
-                    <Button size={size} variant="subtle" color="danger" leftSection={<IconEraser size={ICON.md}/>} onClick={onClearAll}>
+                    <Button variant="subtle" color="danger" leftSection={<IconEraser size={ICON.md}/>} onClick={onClearAll}>
                         {t("common.clearAll")}
                     </Button>}
                 {tabUrl && count > 1 &&
-                    <Button size={size} variant="outline" onClick={onPlayAll}
-                            leftSection={playingAll ? <Loader size={ICON.md} color="currentColor"/> : <IconPlayerPlayFilled size={ICON.md}/>}
+                    <Button variant="outline" onClick={onPlayAll}
+                            leftSection={<PlayIcon playing={playingAll}/>}
                             title={t("bar.playAllTip")}>
                         {t(playingAll ? "common.playing" : "bar.playAll")}
                     </Button>}
-                <Button size={size} leftSection={<IconPlus size={ICON.md}/>} disabled={!canAdd} onClick={onAdd}>
-                    {t("bar.addFlow")}
-                </Button>
+                {narrow
+                    ? <Tooltip label={t("bar.addFlow")}>
+                        <ActionIcon variant="filled" aria-label={t("bar.addFlow")} disabled={!canAdd} onClick={onAdd}><IconPlus size={ICON.md}/></ActionIcon>
+                    </Tooltip>
+                    : <Button leftSection={<IconPlus size={ICON.md}/>} disabled={!canAdd} onClick={onAdd}>
+                        {t("bar.addFlow")}
+                    </Button>}
                 {extra}
             </Group>
-        </Group>
+            </Group>
+        </Stack>
     )
 }

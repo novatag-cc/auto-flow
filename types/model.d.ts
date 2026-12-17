@@ -7,22 +7,25 @@
 type PageKey = string
 /** "0" for a flow migrated from pre-1.3 records, else crypto.randomUUID(). */
 type FlowId = string
-/** A site's origin, the key of maxAttempts. */
-type Origin = string
 
-type StepAction = "click" | "fill"
+type StepAction = "click" | "fill" | "redirect"
 /** A step as the code uses it (normalize()). delay: ms after the previous step (the first: after page load). */
-interface Step { action: StepAction; selector: string; value: string; delay: number }
+// A redirect's selector is the address it opens (redirectUrl); target: in a new tab, not the same one.
+interface Step { action: StepAction; selector: string; value: string; delay: number; target?: "blank" }
 /** A step as it may be stored: a bare selector (oldest records), or an object missing the later fields. */
-type StoredStep = string | { selector: string; action?: StepAction; value?: string; delay?: number }
+type StoredStep = string | { selector: string; action?: StepAction; value?: string; delay?: number; target?: "blank" }
 
-interface StoredFlow { name?: string; steps?: StoredStep[]; created?: number; disabled?: boolean }
+/** A saved flow: its page and its id there. */
+interface FlowRef { url: PageKey; id: FlowId }
+/** next: the flow of another page it continues in, which may be gone (linkedFlow in records-data.js). */
+interface StoredFlow { name?: string; steps?: StoredStep[]; created?: number; disabled?: boolean; next?: FlowRef }
 type StoredPage = Record<FlowId, StoredFlow>
 
 /** The stored records (store.get()). Every key may be missing; autos and disabled are pre-1.3. */
 interface Records {
     flows?: Record<PageKey, StoredPage>
-    maxAttempts?: Record<Origin, number>
+    /** By attemptsKey (a flow's own), or by site origin (saved before 1.6.9; see flowAttempts). */
+    maxAttempts?: Record<string, number>
     autos?: Record<PageKey, StoredStep[]>
     disabled?: Record<PageKey, boolean>
     /** A verifier for each key a fill value is sealed with ("enc:v2:<keyId>:…", vault.js), by key id. */
@@ -47,8 +50,8 @@ interface MigratedRecords extends Records { flows: Record<PageKey, StoredPage>; 
 /** What a transform returns for store.set: whole top-level keys. */
 type RecordsPatch = Partial<Records>
 
-/** One flow as listFlows() gives it: steps normalized. */
-interface Flow { url: PageKey; id: FlowId; name: string; steps: Step[]; disabled: boolean; created: number }
+/** One flow as listFlows() gives it: steps normalized, next only while that flow is there. */
+interface Flow { url: PageKey; id: FlowId; name: string; steps: Step[]; disabled: boolean; created: number; next?: FlowRef }
 /** Where a run's step is saved, so a failed step can bring the side panel to it. */
 interface StepSource { url: PageKey; id: FlowId; index: number }
 /** A step handed to the runner (autorunSteps(), a card's Play). */
@@ -60,28 +63,61 @@ interface FlowTarget { url: PageKey; id: FlowId; name: string; created: number; 
 interface StepEdit { clear?: boolean; step?: Step; mergeFill?: boolean; at?: number; was?: string }
 /** window.__autoFlowPickTarget: the row being picked; index -1 for a new or unfinished row. */
 interface PickTarget extends Step { flow: FlowTarget; index: number; language?: string }
-/** window.__autoFlowRecordTarget. firstDelay: the first recorded step's delay; clear: start the flow over. */
-interface RecordTarget { flow: FlowTarget; firstDelay: number; clear?: boolean; language?: string }
+/** window.__autoFlowRecordTarget. firstDelay: the first recorded step's delay; clear: start the flow over. steps: only from
+ * the worker, after a reload: the ones recorded so far, without values. */
+interface RecordTarget { flow: FlowTarget; firstDelay?: number; clear?: boolean; language?: string; steps?: Pick<Step, "action" | "selector" | "delay">[] }
+/** What brings a recording back after a load. from: the flow it came from, when it made this one on the way. */
+interface Recording { flow: FlowTarget; language?: string; from?: FlowTarget }
+/** What makes a run go on after a load, never a step's value. flows: the ones on this page, in order. last: the last
+ * step that acted. page: where the flow goes on when that isn't its own address: after a redirect, null until it is there.
+ * counts: how many times each flow started, by attemptsKey. linked: it went through a link. id and hosts: started
+ * through the debug port, and where that one may play. */
+interface Run {
+    by: "play" | "auto" | "agent"
+    flows: FlowRef[]
+    last?: StepSource
+    page?: PageKey | null
+    counts: Record<string, number>
+    linked?: boolean
+    id?: string
+    hosts?: string[]
+}
+/** What is at work in a tab (session storage, kept by the service worker). recording and run: what a load doesn't end. */
+interface PlayingEntry { which: PlayWhich; recording?: Recording; run?: Run }
 /** What an editor's Save writes (applyEditor in records-data.js). */
 interface EditorValues {
     name: string; steps: Step[]; enabled: boolean; created: number
-    origin?: Origin | null; maxAttempts?: number | null
+    maxAttempts?: number | null
 }
 
 /** The Settings page's defaults (chrome.storage.local "settings"). */
 interface Settings {
     defaultDelay: number // ms, a new step's delay
-    maxAttempts: number  // runs in a row in one tab, unless the site sets its own
+    maxAttempts: number  // attempts in a row (attemptsTracker), unless the flow sets its own
     stepTimeout: number  // seconds a step waits for its element
     language?: string    // the UI's language, a src/i18n/<code>.json; set by the worker on install or update
 }
 
 /** The Play that started a manual run: "all", or "<url>\n<flowId>" for one flow; or the tool at work there, "record" or "pick". */
 type PlayWhich = string
+/** autoFlowRun's options (script.js). flows: what it needs to know of the steps' flows. done: how many steps ran before the
+ * load it goes on after. counts: Run.counts. next: with no steps, the page it waits for. */
+interface RunOptions {
+    which?: PlayWhich; manual?: boolean; settings?: Partial<Settings>; flows?: RunFlows; done?: number; counts?: Record<string, number>; next?: PageKey
+    attempts?: AttemptsTracker; onStep?: (ran: number) => void; applies?: (step: RunStep) => boolean
+}
 /** A failed step of a run started with onStep (script.js). */
 interface PlayFailure { end: "failed"; step: number; reason: string }
 /** How a run started by autoFlowPlay (service_worker.js) ended; ran of total steps. */
 interface PlayResult { end: string; ran?: number; total?: number; step?: number; reason?: string }
+/** A step as autoFlowList (service_worker.js) tells it: never its value. hasValue: fills only. matches (-1: not a valid
+ * selector) and tag (of the one match): only when the page could be asked. */
+interface StepInfo { action: StepAction; selector: string; delay: number; target?: "blank"; hasValue?: boolean; matches?: number; tag?: string | null }
+/** A flow as autoFlowList tells it. steps: how many. */
+interface FlowInfo {
+    id: FlowId; name: string; steps: number; locked: boolean
+    url: PageKey; autorun: boolean; maxAttempts: number; details: StepInfo[]
+}
 /** A failed step's "Open flow to fix" (chrome.storage.local "fixStep"). */
 interface FixRequest extends StepSource { field: "selector" | "value"; message: string; at: number; /** The tab it was played in. */ tabId: number }
 /** {site}: All records showing only that origin's URLs (the side panel's "See all on this site"). */
@@ -103,13 +139,10 @@ interface LocalStorage {
     /** The lock situation (lockSignature in vault.js) the "Enter the encryption key" dialog was last
      * closed on: it opens on its own again only for another one. true before 1.5.95 (it had opened once). */
     keyPromptDismissed?: string | boolean
-    /** The sites with saved flows at the service worker's last sync (before 1.5.68: only with Auto-run on),
-     * whose access is given back once no flow is left there. */
+    /** The sites with saved flows at the service worker's last sync; its change tells SiteAccessNotice to look again. */
     autorunSites?: string[]
     /** Sites the "Allow access to these sites" notice was closed for (Not now). */
     autorunDismissed?: string[]
-    /** The update that took away the access to every site (up to 1.5.49) has run. */
-    releasedAllSites?: boolean
 }
 /** chrome.storage.session. */
 interface SessionStorage {
@@ -118,5 +151,17 @@ interface SessionStorage {
     pendingAutorun?: { url: PageKey; id: FlowId; pattern: string; at: number }
     /** When the service worker last read the lock state for the toolbar icon's badge (ms). */
     badgeReadAt?: number
-    [playing: `playing:${number}`]: { which: PlayWhich }
+    [playing: `playing:${number}`]: PlayingEntry
+    /** Flow starts of the tab's last run that went elsewhere, for the loop limit (seriesIn in the worker). */
+    [series: `series:${number}`]: AttemptsMark
+}
+
+/** Auto-run's attempts in a row, left by a document whose flow made it navigate; at: when (ms). counts: by attemptsKey. */
+interface AttemptsMark { at: number; counts: Record<string, number> }
+/** records-data.js: attemptsTracker. */
+interface AttemptsTracker {
+    count(key: string): number
+    acted(key: string, first: boolean, at: number): void
+    reset(key: string): void
+    navigated(byUser: boolean, at: number): AttemptsMark | null
 }

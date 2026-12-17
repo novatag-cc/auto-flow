@@ -8,7 +8,7 @@ import {t} from "./i18n.ts"
 
 export const {
     store, pageKey, urlMatches, normalize, listFlows, autorunSteps, deleteFlow, deleteUrl, reorderFlows,
-    applyEditor, moveUrl, originOf, importRecords, isRecords, defaultSettings, sitePattern, flowSites,
+    applyEditor, moveUrl, linkFlow, addLinkedFlow, redirectUrl, runFlows, importRecords, isRecords, defaultSettings, sitePattern, flowSites, flowAttempts,
 } = globalThis
 
 /** Called after every write made by this page (the local app's file has no change event). */
@@ -24,8 +24,7 @@ export function updateRecords(change: (fresh: Records) => RecordsPatch): Promise
         const fresh = await store.get()
         const patch = change(fresh)
         await store.set(patch)
-        // The service worker registers auto-run for the sites that need it (and gives back the
-        // access of sites with no flow left); sync storage changes reach it by themselves, the
+        // The service worker registers auto-run for the sites that need it; sync storage changes reach it by themselves, the
         // local app's file doesn't. The other open side panels read the records again on it too.
         chrome.runtime.sendMessage({type: "autorun-changed"}).catch(() => {})
         saveListeners.forEach(listener => listener())

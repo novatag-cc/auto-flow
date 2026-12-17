@@ -45,8 +45,10 @@ with the terms of `src/i18n/pt-BR.json`.
 > EXECUTAR OU EXECUÇÃO AUTOMÁTICA
 > • Executar roda um fluxo na hora, com uma barra na página que mostra cada passo, Pausar e Parar. Se um
 >   elemento nunca aparece, a execução pausa nesse passo e oferece abrir o fluxo para corrigir.
-> • A Execução automática começa desligada. Ligue-a em um fluxo e o Chrome pede para você permitir o
->   Auto Flow naquele site; a partir daí o fluxo roda sozinho quando a página carrega, e também quando um
+> • Os passos de clique são cliques reais do mouse, enviados pelo depurador do Chrome na aba em que o fluxo
+>   roda; por isso o Chrome mostra um aviso enquanto isso. Se você cancelar, o fluxo segue com cliques simulados.
+> • A Execução automática começa desligada. Ligue-a em um fluxo e, a partir daí,
+>   ele roda sozinho quando a página carrega, e também quando um
 >   app de página única muda para aquele endereço sem recarregar. Ele roda um número limitado de vezes
 >   seguidas, então nunca entra em loop.
 > • "Pausar todas as execuções automáticas" para todas de uma vez.
@@ -62,7 +64,9 @@ with the terms of `src/i18n/pt-BR.json`.
 > • Fluxos criptografados com uma chave que este perfil não tem aparecem com um cadeado, Todos os
 >   registros mostra quantos fluxos de uma página estão bloqueados, e o ícone na barra de ferramentas
 >   mostra "!" até você digitar a chave.
-> • O Auto Flow não tem acesso a nenhum site até você ligar a Execução automática nele.
+> • O Auto Flow tem acesso a todos os sites, porque você pode salvar um fluxo para qualquer página. Ele só
+>   age onde você executa, grava ou escolhe um elemento, e nas páginas dos fluxos com a Execução
+>   automática ligada. O Chrome permite limitar esse acesso nos detalhes da extensão.
 > • Exportar salva todos os seus fluxos em um arquivo criptografado com uma frase secreta; Importar
 >   adiciona os fluxos de um arquivo assim sem mudar os que você já tem.
 >

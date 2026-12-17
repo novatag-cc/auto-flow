@@ -64,8 +64,8 @@ export default function SiteAccessNotice({tabUrl}: SiteAccessNoticeProps) {
                     {rich("access.text", {count: shown.length, sites: <span dir="ltr">{listed}</span>})}
                 </Text>
                 <Group gap={8} wrap="nowrap" ms="auto">
-                    <Button size="xs" variant="default" onClick={() => setDismissed([...dismissed, ...shown])}>{t("common.notNow")}</Button>
-                    <Button size="xs" leftSection={<IconWorld size={ICON.sm}/>} onClick={allow}>
+                    <Button variant="default" onClick={() => setDismissed([...dismissed, ...shown])}>{t("common.notNow")}</Button>
+                    <Button leftSection={<IconWorld size={ICON.md}/>} onClick={allow}>
                         {t("access.allow", {count: shown.length})}
                     </Button>
                 </Group>

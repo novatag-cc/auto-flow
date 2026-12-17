@@ -76,7 +76,7 @@ test("the page scripts always come after the helpers they use", () => {
     const using = script => lists.filter(list => list.includes(script))
     assert.equal(using("src/script.js").length, 3, "found the auto-run content script, Play and autoFlowPlay")
     assert.deepEqual(autorunFiles(), ["src/match.js", "src/records-data.js", "src/store.js", "src/i18n.js", "src/messages.js", "src/overlay.js", "src/selector.js", "src/script.js", "src/autorun.js"])
-    assert.equal(using("src/recorder.js").length, 1, "found Record")
+    assert.equal(using("src/recorder.js").length, 2, "found Record, and the worker bringing it back")
     assert.equal(using("src/picker.js").length, 1, "found Target")
     for (const [script, helpers] of Object.entries(NEEDS))
         for (const list of using(script))
@@ -84,11 +84,12 @@ test("the page scripts always come after the helpers they use", () => {
                 assert.ok(list.includes(helper) && list.indexOf(helper) < list.indexOf(script), `${helper} before ${script}: ${list.join(", ")}`)
 })
 
-test("no access to all sites: activeTab, and host access only as an optional, per-site grant", () => {
+test("access to every site, required; no static content script", () => {
     assert.ok(manifest.permissions.includes("activeTab"))
-    assert.equal(manifest.host_permissions, undefined)
+    assert.ok(manifest.permissions.includes("debugger"), "Chrome doesn't allow it as an optional one")
+    assert.deepEqual(manifest.host_permissions, ["*://*/*"])
     assert.equal(manifest.content_scripts, undefined)
-    assert.deepEqual(manifest.optional_host_permissions, ["*://*/*"])
+    assert.equal(manifest.optional_host_permissions, undefined)
 })
 
 const zip = path.join(root, "auto-flow.zip")

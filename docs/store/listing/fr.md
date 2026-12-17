@@ -48,8 +48,10 @@ terms of `src/i18n/fr.json`.
 > • Lancer exécute un flux tout de suite, avec une barre dans la page qui montre chaque étape, Pause et
 >   Arrêter. Si un élément n'apparaît jamais, l'exécution s'arrête sur cette étape et propose d'ouvrir le
 >   flux pour le corriger.
-> • L'Exécution auto est désactivée au départ. Activez-la pour un flux et Chrome vous demande d'autoriser
->   Auto Flow sur ce site ; ensuite le flux se lance tout seul au chargement de la page, et aussi quand une
+> • Les étapes de clic sont de vrais clics de souris, envoyés par le débogueur de Chrome dans l'onglet où le flux
+>   s'exécute ; Chrome affiche donc un message pendant ce temps. Si vous l'annulez, le flux continue avec des clics simulés.
+> • L'Exécution auto est désactivée au départ. Activez-la pour un flux et, ensuite,
+>   il se lance tout seul au chargement de la page, et aussi quand une
 >   application monopage passe à cette adresse sans recharger. Il s'exécute un nombre limité de fois
 >   d'affilée, il ne tourne donc jamais en boucle.
 > • « Suspendre toutes les exécutions auto » les arrête toutes d'un coup.
@@ -64,7 +66,9 @@ terms of `src/i18n/fr.json`.
 > • Les flux chiffrés avec une clé que ce profil n'a pas affichent un cadenas, Tous les enregistrements
 >   indique combien de flux d'une page sont verrouillés, et l'icône de la barre d'outils affiche « ! »
 >   jusqu'à ce que vous saisissiez la clé.
-> • Auto Flow n'a accès à aucun site tant que vous n'y activez pas l'Exécution auto.
+> • Auto Flow a accès à tous les sites, car vous pouvez enregistrer un flux pour n'importe quelle page. Il
+>   n'agit que là où vous lancez, capturez ou choisissez un élément, et sur les pages des flux dont
+>   l'Exécution auto est activée. Chrome permet de limiter cet accès dans les détails de l'extension.
 > • Exporter enregistre tous vos flux dans un fichier chiffré avec une phrase secrète ; Importer ajoute
 >   les flux d'un tel fichier sans modifier ceux que vous avez.
 >

@@ -26,7 +26,7 @@ export default function Notice({color, className, children, actionLabel, actionI
         <Alert className={className} color={color} radius={0} p="xs" px={SPACE.pagePx}>
             <Group justify="space-between" gap="xs">
                 <Text size="sm" flex="1 1 200px">{children}</Text>
-                <Button size="xs" color={actionColor} disabled={disabled} leftSection={<Icon size={ICON.sm}/>} onClick={onAction}>
+                <Button color={actionColor} disabled={disabled} leftSection={<Icon size={ICON.md}/>} onClick={onAction}>
                     {actionLabel}
                 </Button>
             </Group>

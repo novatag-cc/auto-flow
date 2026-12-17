@@ -365,12 +365,13 @@ async function recordsToShare(own, file) {
 }
 
 // Whether every flow of current locked here (see isLockedFlow) is, once patch is written, either
-// still there unchanged or gone.
+// still there unchanged or gone. Its link may change: the flow it continues in can be deleted here.
 /** @param {Records} current @param {RecordsPatch} patch @param {{has(id: string): boolean}} held */
 function keepsLockedFlows(current, patch, held) {
     const id = (/** @type {Flow} */ f) => f.url + "\n" + f.id
-    const after = new Map(listFlows({...current, ...patch}).map(f => [id(f), JSON.stringify(f)]))
-    return listFlows(current).every(f => !isLockedFlow(f, held) || !after.has(id(f)) || after.get(id(f)) === JSON.stringify(f))
+    const content = (/** @type {Flow} */ f) => JSON.stringify({...f, next: undefined})
+    const after = new Map(listFlows({...current, ...patch}).map(f => [id(f), content(f)]))
+    return listFlows(current).every(f => !isLockedFlow(f, held) || !after.has(id(f)) || after.get(id(f)) === content(f))
 }
 
 // A flow that can't be edited or run here: it fills a value sealed with a key this profile doesn't
@@ -417,15 +418,27 @@ function lockBadge(lock) {
     return {text: "", title: "Auto Flow"}
 }
 
-// What a page load or Play All runs (autorunSteps in records-data.js) with its values decrypted,
+// What a page load or Play all runs (autorunSteps in records-data.js) with its values decrypted,
 // right before they are handed to the page. Locked flows are left out whole, and so is a flow with a
 // value that doesn't decrypt, so a flow never runs half its steps.
 /** @param {Records} data @param {string} pageUrl @returns {Promise<RunStep[]>} */
 async function openRunSteps(data, pageUrl) {
     const {keys} = await readKeyring()
+    return openSteps(autorunSteps(upgradeKeys(data), pageUrl, flow => isLockedFlow(flow, keys)), keys)
+}
+
+// The same for the given flows, Auto-run on or off.
+/** @param {Flow[]} flows @returns {Promise<RunStep[]>} */
+async function openFlowSteps(flows) {
+    const {keys} = await readKeyring()
+    return openSteps(flows.filter(flow => !isLockedFlow(flow, keys)).flatMap(runSteps), keys)
+}
+
+/** @param {RunStep[]} sealed @param {Map<string, CryptoKey>} keys @returns {Promise<RunStep[]>} */
+async function openSteps(sealed, keys) {
     const skipped = new Set()
     const flowOf = (/** @type {RunStep} */ step) => step.source ? step.source.url + "\n" + step.source.id : ""
-    const steps = await Promise.all(autorunSteps(upgradeKeys(data), pageUrl, flow => isLockedFlow(flow, keys)).map(async step => {
+    const steps = await Promise.all(sealed.map(async step => {
         if (step.action !== "fill" || !isSealed(step.value)) return step
         try {
             const key = keys.get(sealedKeyId(step.value) || "")
@@ -439,6 +452,6 @@ async function openRunSteps(data, pageUrl) {
 
 Object.assign(globalThis, {
     generateKey, parseKey, formatKey, isSealed, createKey, createPassphraseKey, unlockVerifier, matchKey, readKeyring, holdKey, ensureOwnKey, switchKey,
-    aesKey, hasPlainValues, sealRecords, openRecords, sealForWrite, isLockedFlow, openRunSteps, recordsToShare,
+    aesKey, hasPlainValues, sealRecords, openRecords, sealForWrite, isLockedFlow, openRunSteps, openFlowSteps, recordsToShare,
     lockState, lockSignature, promptsForKey, lockBadge,
 })

@@ -5,6 +5,8 @@
 //   node agent/autoflow.mjs list <tab url> [--port <n>]
 //   node agent/autoflow.mjs play <tab url> <flowId> [--host <exact host>] [--port <n>]
 //
+// A flow linked to one on another page goes on there, in the same tab or the one it opened, as long as that is
+// on a local host, the tab's own one or the one named with --host.
 // The tab must already be open at that exact URL, in a Chrome started with --remote-debugging-port
 // (9222 unless --port says otherwise). Prints one result (list: one line per flow) and exits 0 only
 // on success. Steps' values never leave the extension, and an exception in it is never printed.
@@ -144,6 +146,7 @@ const RESULTS = {
     "several-tabs": "SEVERAL TABS at that URL",
     "no-steps": "NO STEPS: the flow is empty",
     "tab-moved": "TAB MOVED: it is no longer at that URL, nothing ran",
+    "other-host": "HOST NOT ALLOWED: the flow went to another host, and nothing ran there",
     busy: "BUSY: Auto Flow is already recording or playing in that tab",
 }
 
@@ -176,7 +179,7 @@ export async function main(argv) {
 
         const session = await findWorker(cdp, page)
         const url = JSON.stringify(href)
-        if (command === "play") return playResult(await cdp.evaluate(session, `autoFlowPlay(${url}, ${JSON.stringify(flowId)})`, PLAY_TIMEOUT))
+        if (command === "play") return playResult(await cdp.evaluate(session, `autoFlowPlay(${url}, ${JSON.stringify(flowId)}, ${JSON.stringify(host)})`, PLAY_TIMEOUT))
         const flows = await cdp.evaluate(session, `autoFlowList(${url})`)
         if (!flows) throw new Stop("ERROR: the extension could not read its flows")
         return {out: flows.map(listLine).join("\n") || "NO FLOWS", ok: true}

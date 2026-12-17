@@ -4,7 +4,7 @@
   "name": "__MSG_appName__",
   "description": "__MSG_appDescription__",
   "default_locale": "en",
-  "version": "1.6.4",
+  "version": "1.7.3",
   "minimum_chrome_version": "116",
 
   "options_page": "ui/options.html",
@@ -24,14 +24,15 @@
     "scripting",
     "activeTab",
     "sidePanel",
-    "contextMenus"
+    "contextMenus",
+    "debugger"
   ],
 
   "optional_permissions": [
     "nativeMessaging"
   ],
 
-  "optional_host_permissions": [
+  "host_permissions": [
     "*://*/*"
   ],
 

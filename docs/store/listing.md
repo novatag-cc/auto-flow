@@ -6,8 +6,9 @@ is in [listing/](listing/), one file per language.
 
 ## Before publishing
 
-Each claim below was checked against the code on `main` at 1.6.1. Check again against the build you
-upload; if any is false there, either fix it or edit the text that relies on it.
+Each claim below was checked against the code on `main` at 1.6.1, and the ones about site access
+and clicks again at 1.7.0. Check again against the build you upload; if any is false there, either fix it or edit the
+text that relies on it.
 
 - [x] **Encrypted fill values.** On install the service worker makes an 8-character key for the profile
       with no prompt (`ensureOwnKey` in `src/vault.js`); every fill value is stored encrypted (AES-GCM)
@@ -32,22 +33,23 @@ upload; if any is false there, either fix it or edit the text that relies on it.
 - [x] **Auto-run on single-page apps.** `src/autorun.js` runs again on the Navigation API's
       `currententrychange`, so a URL change without a page load also runs that URL's flows.
 - [x] **Auto-run is off by default.** A new flow is created with `disabled: true`.
-- [x] **No access to all sites.** `manifest.json` has no `host_permissions` and no `content_scripts`;
-      `optional_host_permissions` is `*://*/*`, asked per site; the auto-run script is registered per
-      granted site with `chrome.scripting.registerContentScripts`.
+- [x] **Access to all sites, required (since 1.6.5).** `manifest.json` has `host_permissions` `*://*/*` and
+      no `content_scripts`; the auto-run script is registered only for the sites with a flow that has
+      Auto-run on, with `chrome.scripting.registerContentScripts`.
 - [x] **No network calls.** A search of `src/` for `fetch(`, `XMLHttpRequest`, `WebSocket` and
       `sendBeacon` finds nothing; no remote code.
-- [x] **Version 1.6.1** in `manifest.json`; `auto-flow.zip` built from it with `npm run package`, whose
+- [x] **Version 1.7.3** in `manifest.json`; `auto-flow.zip` built from it with `npm run package`, whose
       content check passed.
-- [ ] **Checked by hand on a real Chrome** (the per-site prompt can't be automated headless): load the zip
-      unpacked in a clean profile, then Record, Target, Play, the Auto-run switch's site prompt from the side
-      panel and from the popup, the key on a second profile, Set my own passphrase, Language, Export/Import,
-      and that no site access is listed in the extension's details before any is allowed.
+- [ ] **Checked by hand on a real Chrome** (Chrome's permission prompts can't be automated headless): load the zip
+      unpacked in a clean profile, then Record, Target, Play, the Auto-run switch from the side panel and
+      from the popup, with access to all sites and with it limited to "On click" in the extension's details, the key on a second profile, Set my own passphrase, Language, Export/Import,
+      and the update from 1.6.4 (Chrome asks to accept the new access before the extension works again).
 
 Known limits to keep in mind:
 
 - **Element clicks, not coordinates.** Auto Flow clicks and fills elements found by CSS selector
-  (`src/selector.js`, `src/script.js`); it never clicks screen coordinates. The listing says so, since "auto clicker" often
+  (`src/selector.js`, `src/script.js`); no coordinate is saved: the real click is
+  sent to wherever that element is at that moment. The listing says so, since "auto clicker" often
   means a coordinate clicker.
 - **Local app and the store ID.** `native/install.mjs` has `STORE_EXTENSION_ID = ""` (TODO): until it is
   set to the ID the dashboard assigns, store users register the local app with `native/install.sh --id <id>`,
@@ -106,8 +108,10 @@ other languages from [listing/](listing/).
 > PLAY OR AUTO-RUN
 > • Play runs a flow right away, with an on-page bar showing each step, Pause and Stop. If an element
 >   never shows up, the run pauses on that step and offers to open the flow to fix it.
-> • Auto-run is off by default. Turn it on for a flow and Chrome asks you to allow Auto Flow on that
->   one site; from then on the flow runs by itself when the page loads, and when a single-page app moves
+> • Click steps are real mouse clicks, sent through Chrome's debugger on the tab that is playing, so Chrome
+>   shows a notice while a flow clicks. Cancel it and the flow goes on with simulated clicks.
+> • Auto-run is off by default. Turn it on for a flow and from then on that
+>   flow runs by itself when the page loads, and when a single-page app moves
 >   to that address without a reload. It runs a limited number of times in a row, so it never loops.
 > • "Pause all auto-runs" stops every auto-run at once.
 >
@@ -119,7 +123,9 @@ other languages from [listing/](listing/).
 >   The key stays in this Chrome profile; another profile or device asks for it once.
 > • Flows encrypted with a key this profile doesn't have show a lock, All records says how many of a
 >   page's flows are locked, and the toolbar icon shows "!" until you enter the key.
-> • Auto Flow has no access to any site until you turn on Auto-run there.
+> • Auto Flow has access to all websites, because you can save a flow for any page. It acts only where
+>   you play, record or pick an element, and on the pages of flows with Auto-run on. Chrome lets you
+>   limit that access in the extension's details.
 > • Export saves all your flows to one file encrypted with a passphrase; Import adds flows from such a
 >   file without changing the ones you have.
 >
@@ -156,13 +162,13 @@ One paragraph per permission, as the Privacy practices tab asks for them.
 > Injects the extension's own bundled scripts into the page the user is working on: the player that
 > clicks and fills the flow's steps, the recorder that turns the user's clicks and edits into steps,
 > and the element picker. It also registers the auto-run content script only for the sites where the
-> user turned Auto-run on and granted access. No remote code is loaded or executed.
+> user has a flow with Auto-run on. No remote code is loaded or executed.
 
 **activeTab**
 
-> When the user opens Auto Flow (side panel or popup) on a page, the extension needs temporary access
-> to that tab to play a flow, record steps or pick an element there. activeTab gives this access only
-> after the user's click, only for that tab, instead of asking for access to all sites.
+> Chrome lets the user limit the extension's site access (for example to "On click"). activeTab keeps
+> playing, recording and picking an element working in that case: it gives temporary access only to the
+> tab where the user clicked the toolbar icon.
 
 **sidePanel**
 
@@ -174,13 +180,25 @@ One paragraph per permission, as the Privacy practices tab asks for them.
 > Adds one item, "Manage all records", to the right-click menu of the toolbar icon. It opens the page
 > where the user sees and edits all saved flows. No menu items are added to web pages.
 
-**Host permissions (optional `*://*/*`, asked per site)**
+**debugger**
 
-> No site access is granted at install. The extension requests access only to the sites of the user's
-> saved flows: when the user turns on Auto-run for a flow, so it can run by itself when the page loads,
-> or when the user clicks "Allow access" in a notice that names those sites. If the user declines,
-> Auto-run stays off and flows only run with Play. Access to a site is given back when its last flow is
-> deleted.
+> Used only to send a real mouse click for a click step the user saved. Many pages ignore the clicks a script
+> makes, and Chrome has no other API to send one. While a flow plays, the extension attaches to that tab
+> only, at its first click step, sends Input.dispatchMouseEvent (move, press and release of the left button)
+> at the position of the step's element, and detaches when the run ends, the tab closes or goes to another page,
+> or no click was needed for 20 seconds. No other debugger command is used and nothing is read from
+> the page, the network or other tabs through it. Chrome shows its debugging notice meanwhile; if the user
+> cancels it, the run goes on with simulated clicks. Chrome doesn't allow this permission to be optional.
+
+**Host permissions (`*://*/*`)**
+
+> The user can save a flow for any web page, so the sites can't be listed in advance. The access is used
+> to run the extension's own bundled scripts on those pages: the player that clicks and fills the steps of
+> the user's flows, the recorder and the element picker, each started by the user; and, for flows where
+> the user turned Auto-run on (it is off by default), the player when that flow's page loads. It is also
+> used to read the current tab's address, to show the flows saved for it. The auto-run script is
+> registered only for the sites of those flows, not for every site. Page content is not collected or sent
+> anywhere.
 
 **nativeMessaging (optional)**
 

@@ -32,8 +32,9 @@ interface SiteTitleProps {
 export default function SiteTitle({url, label = url}: SiteTitleProps) {
     const ref = useRef<HTMLParagraphElement>(null)
     useEffect(() => {
-        const observer = new ResizeObserver(() => fitMiddle(ref.current!, label))
-        observer.observe(ref.current!)
+        const element = ref.current! // the ref is already null when the observer fires between unmount and this cleanup
+        const observer = new ResizeObserver(() => fitMiddle(element, label))
+        observer.observe(element)
         return () => observer.disconnect()
     }, [label])
     // The title box shrinks to the text so the link icon sits right after it; fitMiddle puts
@@ -51,7 +52,7 @@ export default function SiteTitle({url, label = url}: SiteTitleProps) {
 /** The button that opens url in a new tab; nothing for a wildcard. */
 export function OpenInTab({url}: {url: string}) {
     return /^https?:\/\/[^*]+$/.test(url) &&
-        <ActionIcon size="sm" title={t("site.openInTab")} aria-label={t("site.openInTab")}
+        <ActionIcon title={t("site.openInTab")} aria-label={t("site.openInTab")}
                     onClick={() => chrome.tabs.create({url})}>
             <IconExternalLink size={ICON.md}/>
         </ActionIcon>

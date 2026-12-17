@@ -5,6 +5,7 @@
 // props change (see sameProps).
 import {memo, useEffect, useId, useRef, useState} from "react"
 import type {HTMLAttributes} from "react"
+import {flushSync} from "react-dom"
 import {Box, Button, Collapse, Stack} from "@mantine/core"
 import {IconEraser, IconGripVertical, IconPlayerRecordFilled, IconPlus, IconTrash} from "@tabler/icons-react"
 import FlowHeader from "./FlowHeader.tsx"
@@ -15,7 +16,7 @@ import Toast from "../Toast.tsx"
 import {useConfirm} from "../ConfirmDialog.tsx"
 import {deleteFlow, deleteRecords, normalize, writesDone} from "../../lib/records.ts"
 import {settings} from "../../lib/settings.ts"
-import {closePopup, playOnTab, startOnPage} from "../../lib/tab.ts"
+import {closePopup, playOnTab, startOnPage, targetFromPanel} from "../../lib/tab.ts"
 import {isComplete, missingFields, readRow, toRow} from "../../lib/steps.ts"
 import type {StepRow as Row} from "../../lib/steps.ts"
 import {rich, t} from "../../lib/i18n.ts"
@@ -23,7 +24,8 @@ import {useDragReorder} from "../../hooks/useDragReorder.tsx"
 import {useFlowEditor} from "../../hooks/useFlowEditor.ts"
 import type {FlowEditorOptions, FlowPlace} from "../../hooks/useFlowEditor.ts"
 import {reducedMotion} from "../../lib/motion.ts"
-import {ICON, SPACE} from "../../theme.ts"
+import {markOpenedForRecording, openedForRecording} from "../../lib/openFlows.ts"
+import {ICON, IS_PANEL, SPACE} from "../../theme.ts"
 
 // The list's callbacks get the flow, so it can pass the same functions to every card.
 interface FlowCardProps extends Omit<FlowEditorOptions, "reveal" | "onDirtyChange"> {
@@ -32,7 +34,7 @@ interface FlowCardProps extends Omit<FlowEditorOptions, "reveal" | "onDirtyChang
     onOpenChange?: (place: FlowPlace, open: boolean) => void
     /** Tells the list what is unsaved. */
     onDirtyChange?: (card: string, dirty: boolean) => void
-    /** Record or Target started writing this flow's steps; resume: to call if it ends without a change. */
+    /** Record started writing this flow's steps; resume: to call if it ends without a change. */
     onTool?: (place: FlowPlace, resume: () => void) => void
     /** Just added with Add flow: brought into view. */
     isNew: boolean
@@ -42,19 +44,22 @@ interface FlowCardProps extends Omit<FlowEditorOptions, "reveal" | "onDirtyChang
     gripProps?: HTMLAttributes<HTMLElement> | null
     /** This flow's Play is running on the tab; its Play buttons show it (the list disables the rest). */
     playing?: boolean
+    /** A recording on the tab is at this flow: the card opens and comes into view, once. */
+    recorded?: boolean
     /** It fills values sealed with a key this profile doesn't hold: shown with a lock, nothing in it
      * can be changed or run; it can only be deleted. */
     locked?: boolean
     onDeleted: (flow: {url: PageKey, id: FlowId}) => void
 }
 
-function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, showUrl, gripProps = null, playing = false, locked = false, onDeleted, ...rest}: FlowCardProps) {
+function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, showUrl, gripProps = null, playing = false, recorded = false, locked = false, onDeleted, ...rest}: FlowCardProps) {
     const options = {...rest, onDirtyChange: (dirty: boolean) => onDirtyChange?.(rest.place.card, dirty)}
     const {flow, place, tabUrl, fix} = options
     const {url} = flow
     const root = useRef<HTMLDivElement>(null)
     const stepsBox = useRef<HTMLDivElement>(null)
-    const [open, setOpen] = useState(!!initiallyOpen)
+    const recordedKey = `${url}\n${flow.id}`
+    const [open, setOpen] = useState(initiallyOpen || recorded && !openedForRecording(recordedKey))
     const bodyId = useId() // the expand button's aria-controls
     const editor = useFlowEditor({...options, reveal: () => setOpen(true)})
     const {rows, setRows, name, autoSave, dirty, touch, update, save, flush, saveNow, checkUnique, flowTarget, error, warn} = editor
@@ -64,6 +69,16 @@ function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, sh
     useEffect(() => {
         if (isNew) root.current!.scrollIntoView({behavior: reducedMotion() ? "auto" : "smooth", block: "nearest"})
     }, [isNew])
+    useEffect(() => {
+        if (!recorded || openedForRecording(recordedKey)) return
+        setOpen(true)
+        // Into view once the card has opened; a step recorded before that remounts it, which starts this over.
+        const timer = setTimeout(() => {
+            markOpenedForRecording(recordedKey)
+            root.current!.scrollIntoView({behavior: reducedMotion() ? "auto" : "smooth", block: "nearest"})
+        }, 250)
+        return () => clearTimeout(timer)
+    }, [recorded])
     // A failed step: bring it into view once the card has opened.
     useEffect(() => {
         if (!fix) return
@@ -73,20 +88,45 @@ function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, sh
     }, [])
     const steps = rows.length
 
-    // The picker saves the step itself, into this flow at the row's position (the popup
-    // closes, as it would at the click on the page). This flow's unsaved edits are saved first so they survive.
+    const live = useRef(editor) // as it is when the pick comes back
+    live.current = editor
     async function pick(row: Row) {
+        const field = root.current!.querySelectorAll<HTMLElement>('[data-field="selector"]')[rows.indexOf(row)]
         const index = rows.filter(isComplete).indexOf(row) // -1 for a new or unfinished row: appended
+        const target = {flow: flowTarget(), index, ...readRow(row), language: settings.language}
+        focused.current = field
         try {
+            if (IS_PANEL) {
+                const selector = await targetFromPanel(target, field)
+                if (selector === null) focusToType(field) // stopped: the selector can be typed
+                if (!selector) return
+                flushSync(() => live.current.update(row.id, {selector}, true))
+                if (live.current.autoSave === false) await live.current.save()
+                return
+            }
+            // The popup closes, as it would at the click on the page, and the picker saves the step itself, into
+            // this flow at the row's position. This flow's unsaved edits are saved first so they survive.
             editor.hold(true)
-            if (!await save(t("flow.savedBeforePicking"))) return editor.hold(false)
-            await startOnPage("pick", {flow: flowTarget(), index, ...readRow(row), language: settings.language})
-            onTool?.(place, () => editor.hold(false))
+            if (!await startOnPage("pick", target, () => save(t("flow.savedBeforePicking")))) return editor.hold(false)
             closePopup()
         } catch (err) {
             editor.hold(false)
+            focusToType(field)
             error(t("flow.cantPick", {reason: (err as Error).message}))
         }
+    }
+    // In the side panel, an empty selector field starts Target when it gets the focus. Not the field
+    // that has it already: the browser focuses it again whenever the panel's window gets the focus back.
+    const focused = useRef<HTMLElement | null>(null)
+    function onSelectorFocus(row: Row, field: HTMLElement) {
+        if (focused.current === field) return
+        focused.current = field
+        if (IS_PANEL && tabUrl && row.action !== "redirect" && !row.selector.trim()) pick(row)
+    }
+    function focusToType(field?: HTMLElement | null) {
+        if (!field) return
+        focused.current = field
+        field.focus()
     }
     // Records clicks and edited fields on the page as new steps of this flow; like picking, the
     // recorder saves each step itself. It replaces the flow's steps, so with steps there it asks first.
@@ -103,8 +143,8 @@ function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, sh
     async function record() {
         try {
             editor.hold(true)
-            if (!await save(t("flow.savedBeforeRecording"))) return editor.hold(false)
-            await startOnPage("record", {flow: flowTarget(), firstDelay: settings.defaultDelay, clear: true, language: settings.language})
+            if (!await startOnPage("record", {flow: flowTarget(), firstDelay: settings.defaultDelay, clear: true, language: settings.language},
+                () => save(t("flow.savedBeforeRecording")))) return editor.hold(false)
             onTool?.(place, () => editor.hold(false))
             closePopup()
         } catch (err) {
@@ -119,8 +159,8 @@ function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, sh
         const missing = last ? missingFields(last) : []
         if (missing.length) {
             setRows(rs => rs.map(r => r === last ? {...r, invalid: Object.fromEntries(missing.map(f => [f, true]))} : r))
-            lastRow()?.querySelector<HTMLElement>(`[data-field="${missing[0]}"]`)?.focus()
-            return error(t(missing[0] === "selector" ? "flow.finishSelector" : "flow.finishValue", {n: rows.length}))
+            focusToType(lastRow()?.querySelector<HTMLElement>(`[data-field="${missing[0]}"]`))
+            return error(t(missing[0] === "value" ? "flow.finishValue" : last.action === "redirect" ? "flow.finishAddress" : "flow.finishSelector", {n: rows.length}))
         }
         setRows(rs => [...rs, toRow(normalize({selector: "", delay: settings.defaultDelay}))])
         touch(true)
@@ -176,7 +216,7 @@ function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, sh
         ask({
             title: t("flow.removeStepTitle", {n: i + 1}),
             text: <>{rich(row.selector ? "flow.removeStepTextOn" : "flow.removeStepText",
-                {n: i + 1, action: t(row.action === "fill" ? "step.fill" : "step.click"), selector: row.selector})}{!autoSave && " " + t("flow.saveAfter")}</>,
+                {n: i + 1, action: t(`step.${row.action}`), selector: row.selector})}{!autoSave && " " + t("flow.saveAfter")}</>,
             label: t("step.remove"), Icon: IconTrash, run: remove,
         })
     }
@@ -223,9 +263,11 @@ function FlowCard({initiallyOpen, onOpenChange, onDirtyChange, onTool, isNew, sh
                                              gripProps={steps > 1 && !locked ? drag.gripProps : null}
                                              arrowProps={i < steps - 1 ? drag.arrowProps : null}
                                              onChange={(patch, now) => update(row.id, patch, now)}
-                                             onSelectorBlur={() => {
+                                             onSelectorFocus={field => onSelectorFocus(row, field)}
+                                             onSelectorBlur={field => {
+                                                 if (document.activeElement !== field) focused.current = null // else only the window lost it
                                                  flush()
-                                                 if (autoSave && row.selector.trim()) checkUnique(warn)
+                                                 if (autoSave && row.action !== "redirect" && row.selector.trim()) checkUnique(warn)
                                              }}
                                              onBlur={flush} onPick={() => pick(row)} onRemove={() => removeStep(row, i)}/>
                                 </Stack>

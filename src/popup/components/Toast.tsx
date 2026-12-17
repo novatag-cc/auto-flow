@@ -8,7 +8,7 @@ import type {StatusKind} from "./StatusLine.tsx"
 export default function Toast({kind, children}: {kind: StatusKind, children: ReactNode}) {
     return (
         <Portal target="#toasts">
-            <Paper className="toast" withBorder radius="md" shadow="md" px="md" py="xs" bg="white">
+            <Paper className="toast" withBorder radius="md" px="md" py="xs" bg="white">
                 <StatusLine kind={kind}>{children}</StatusLine>
             </Paper>
         </Portal>

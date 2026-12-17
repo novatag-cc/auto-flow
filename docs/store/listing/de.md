@@ -47,8 +47,10 @@ with the terms of `src/i18n/de.json`.
 > • Abspielen führt einen Flow sofort aus, mit einer Leiste auf der Seite, die jeden Schritt, Pausieren
 >   und Stoppen zeigt. Erscheint ein Element nie, pausiert der Ablauf bei diesem Schritt und bietet an,
 >   den Flow zum Korrigieren zu öffnen.
-> • Die Auto-Ausführung ist standardmäßig aus. Schalten Sie sie für einen Flow ein, und Chrome bittet Sie,
->   Auto Flow auf dieser einen Website zu erlauben; von da an läuft der Flow von selbst, wenn die Seite
+> • Klickschritte sind echte Mausklicks, gesendet über den Debugger von Chrome in dem Tab, in dem der Flow läuft;
+>   Chrome zeigt dabei einen Hinweis. Wenn Sie ihn abbrechen, läuft der Flow mit simulierten Klicks weiter.
+> • Die Auto-Ausführung ist standardmäßig aus. Schalten Sie sie für einen Flow ein; von da an
+>   läuft er von selbst, wenn die Seite
 >   lädt, und wenn eine Single-Page-App ohne Neuladen zu dieser Adresse wechselt. Er läuft nur eine
 >   begrenzte Anzahl von Malen hintereinander und gerät so nie in eine Schleife.
 > • "Alle Auto-Ausführungen pausieren" stoppt alle Auto-Ausführungen auf einmal.
@@ -64,7 +66,10 @@ with the terms of `src/i18n/de.json`.
 > • Flows, die mit einem Schlüssel verschlüsselt sind, den dieses Profil nicht hat, zeigen ein Schloss,
 >   Alle Einträge zeigt, wie viele Flows einer Seite gesperrt sind, und das Symbol in der Symbolleiste
 >   zeigt "!", bis Sie den Schlüssel eingeben.
-> • Auto Flow hat keinen Zugriff auf eine Website, bis Sie dort die Auto-Ausführung einschalten.
+> • Auto Flow hat Zugriff auf alle Websites, weil Sie einen Flow für jede Seite speichern können. Es wird
+>   nur dort aktiv, wo Sie abspielen, aufzeichnen oder ein Element auswählen, sowie auf den Seiten von
+>   Flows mit eingeschalteter Auto-Ausführung. In Chrome lässt sich dieser Zugriff in den Details der
+>   Erweiterung einschränken.
 > • Exportieren speichert alle Ihre Flows in einer mit einer Passphrase verschlüsselten Datei; Importieren
 >   fügt Flows aus einer solchen Datei hinzu, ohne Ihre vorhandenen zu ändern.
 >

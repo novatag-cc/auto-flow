@@ -46,8 +46,10 @@ with the terms of `src/i18n/it.json`.
 > • Esegui avvia subito un flusso, con una barra nella pagina che mostra ogni passaggio, Pausa e
 >   Interrompi. Se un elemento non compare mai, l'esecuzione si ferma su quel passaggio e propone di
 >   aprire il flusso per correggerlo.
-> • L'Esecuzione automatica è disattivata all'inizio. Attivala per un flusso e Chrome ti chiede di
->   consentire Auto Flow su quel solo sito; da quel momento il flusso parte da solo quando la pagina si
+> • I passaggi di clic sono veri clic del mouse, inviati tramite il debugger di Chrome nella scheda in cui il flusso
+>   è in esecuzione; nel frattempo Chrome mostra un avviso. Se lo annulli, il flusso continua con clic simulati.
+> • L'Esecuzione automatica è disattivata all'inizio. Attivala per un flusso e da quel
+>   momento parte da solo quando la pagina si
 >   carica, e quando un'app a pagina singola passa a quell'indirizzo senza ricaricare. Parte un numero
 >   limitato di volte di fila, quindi non va mai in loop.
 > • "Metti in pausa tutte le esecuzioni automatiche" le ferma tutte in una volta.
@@ -63,7 +65,9 @@ with the terms of `src/i18n/it.json`.
 > • I flussi cifrati con una chiave che questo profilo non ha mostrano un lucchetto, Tutti i record
 >   indica quanti flussi di una pagina sono bloccati, e l'icona nella barra degli strumenti mostra "!"
 >   finché non inserisci la chiave.
-> • Auto Flow non ha accesso a nessun sito finché non vi attivi l'Esecuzione automatica.
+> • Auto Flow ha accesso a tutti i siti, perché puoi salvare un flusso per qualsiasi pagina. Agisce solo
+>   dove esegui, registri o scegli un elemento, e sulle pagine dei flussi con l'Esecuzione automatica
+>   attiva. Chrome permette di limitare questo accesso nei dettagli dell'estensione.
 > • Esporta salva tutti i tuoi flussi in un unico file cifrato con una frase segreta; Importa aggiunge
 >   i flussi da un file di questo tipo senza modificare quelli che hai.
 >

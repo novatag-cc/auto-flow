@@ -40,7 +40,7 @@ export default function AddressField({address, tabUrl, locked, onChange}: Addres
     }
     return (
         <Tooltip {...MULTILINE_TOOLTIP} events={{hover: true, focus: true, touch: false}} label={t(locked ? "address.lockedTip" : "address.tip")}>
-            <TextInput size="xs" flex={1} miw={0} aria-label={t("address.label")} value={text} error={error && t(error)} dir="ltr" readOnly={locked}
+            <TextInput flex={1} miw={0} aria-label={t("address.label")} value={text} error={error && t(error)} dir="ltr" readOnly={locked}
                        spellCheck={false} autoComplete="off"
                        // Escape restores the address; the modal and the side panel must not take it as "close".
                        data-mantine-stop-propagation={edited || undefined}

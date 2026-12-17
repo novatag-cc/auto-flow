@@ -144,7 +144,16 @@ auto-run `5f3c3be` (1.5.50), docs in the commit after.
    `*://*/*` once (unless a `*` flow needs it); a notice in the popup and the records page lists the sites
    with Auto-run on but no access, with one button for all (and Not now). If the popup closes while
    Chrome asks, the worker turns the flow on once the grant arrives. Wildcard keys map to match patterns
-   where Chrome has one (`*` scheme, `*.domain`, `*` host); other `*` hosts can't get auto-run.3. **Record button in a darker red** (theme color, distinct from `danger`). *Done in Part 1 (step 7):
+   where Chrome has one (`*` scheme, `*.domain`, `*` host); other `*` hosts can't get auto-run.
+
+   *Reversed (1.6.5): access to every site is required again* (`host_permissions` `*://*/*`), so nobody has to
+   allow each site. Auto-run stays off by default and its script is still registered only for the sites of
+   flows with Auto-run on. Nothing is given back anymore: not on the update from 1.5.49, nor when a site's
+   last flow is deleted. The switch's request and the notice stay for who limits the access in Chrome.
+   Cost: Chrome turns the extension off on the update until the user accepts, and the install warns about
+   all websites.
+
+3. **Record button in a darker red** (theme color, distinct from `danger`). *Done in Part 1 (step 7):
    the `record` color in `theme.ts`, used by the Record button.*
 
 ## Ideas (not scheduled)

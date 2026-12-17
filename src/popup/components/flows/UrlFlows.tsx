@@ -1,23 +1,27 @@
 // The flows screen of one URL: the bar, one FlowCard per flow, and Save all. The side panel shows it for
 // the page under it (tabUrl set: wildcard flows that also run there are listed too, and Play / Target /
 // Record work on that tab); the records page shows it in the URL's expanded row and the side panel in a modal (tabUrl null: those are hidden).
-import {useCallback, useEffect, useMemo, useRef, useState} from "react"
+import {Fragment, useCallback, useEffect, useMemo, useRef, useState} from "react"
 import type {ReactNode} from "react"
 import {Button, Group, Paper, Stack, Text} from "@mantine/core"
 import {IconArrowDown, IconDeviceFloppy, IconEraser, IconPlayerStopFilled} from "@tabler/icons-react"
 import FlowCard from "./FlowCard.tsx"
+import FlowLink, {FlowLinkChoice, redirectPage} from "./FlowLink.tsx"
 import UrlBar from "./UrlBar.tsx"
 import StatusLine from "../StatusLine.tsx"
 import Toast from "../Toast.tsx"
 import EmptyState from "../EmptyState.tsx"
 import Notice from "../Notice.tsx"
 import {useConfirm} from "../ConfirmDialog.tsx"
-import {store, urlMatches, listFlows, deleteFlow, deleteUrl, reorderFlows, applyEditor, moveUrl, originOf, updateRecords, writesDone} from "../../lib/records.ts"
-import {closePopup, playOnTab} from "../../lib/tab.ts"
+import {store, urlMatches, listFlows, deleteFlow, deleteUrl, reorderFlows, applyEditor, moveUrl, linkFlow, addLinkedFlow, flowAttempts, updateRecords, writesDone} from "../../lib/records.ts"
+import {closePopup, locksPanel, playOnTab} from "../../lib/tab.ts"
 import {isLockedFlow, openRecords, openRunSteps, readKeyring, useVault} from "../../lib/vault.ts"
 import {rich, t} from "../../lib/i18n.ts"
+import {dropFlow, linkKey, linkOf, linkSlot, movedTo, relink} from "../../lib/links.ts"
+import type {LinkCard} from "../../lib/links.ts"
 import {readOpenFlows, updateOpenFlows} from "../../lib/openFlows.ts"
-import {useAutoSave} from "../../hooks/useChromeStorage.ts"
+import {settings} from "../../lib/settings.ts"
+import {useAutoSave, useChromeStorage} from "../../hooks/useChromeStorage.ts"
 import {useRecords} from "../../hooks/useRecords.ts"
 import {useTimedMessage} from "../../hooks/useTimedMessage.ts"
 import type {FlowPlace} from "../../hooks/useFlowEditor.ts"
@@ -26,10 +30,10 @@ import {useScrollbarPadding} from "../../hooks/useScrollbarPadding.ts"
 import {ICON, SPACE} from "../../theme.ts"
 
 // A flow that exists only on screen until it is saved: right away with auto save, else by its Save,
-// Save all, Record / Target (which save first) or a reorder. Auto-run starts off: turning it on asks
-// for access to the site.
+// Save all, Record / Target (which save first) or a reorder. Auto-run starts off.
 const newDraft = (url: PageKey, n: number): Flow => ({url, id: crypto.randomUUID(), name: t("flow.defaultName", {n}), steps: [], disabled: true, created: Date.now()})
 const keyOf = (f: {url: PageKey, id: FlowId}) => `${f.url}\n${f.id}`
+const sameFlow = (a: FlowRef, b: FlowRef) => keyOf(a) === keyOf(b)
 /** What a card edits of its flow. */
 const contentOf = (f: Flow) => JSON.stringify([f.name, !!f.disabled, f.steps])
 const NO_KEYS = new Set<string>()
@@ -42,10 +46,12 @@ interface UrlFlowsProps {
     /** What ends the bar (the modal's close button). */
     extra?: ReactNode
     /** The Play running on the tab ("all" or "<url>\n<flowId>", see usePlaying), or null. While set, a
-     * notice (with onStop) shows on top and everything below is disabled by one <fieldset disabled>;
-     * the button that started the run shows it playing. */
+     * notice (with onStop) shows on top and everything below is disabled by one <fieldset disabled>
+     * (not by the panel's own Target, see locksPanel); the button that started the run shows it playing. */
     playing?: PlayWhich | null
     onStop?: () => void
+    /** The flow a recording on the tab is at, whose card opens. */
+    recording?: FlowRef | null
     /** The records already read (the records page's): shown at once instead of read again. */
     initialData?: Records
     /** Called after anything here wrote the records, so the caller knows to read them again. */
@@ -58,7 +64,7 @@ interface UrlFlowsProps {
     below?: ReactNode
 }
 
-export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, playing = null, onStop, initialData, onWrite, onMoved, emptyText, below}: UrlFlowsProps) {
+export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, playing = null, onStop, recording = null, initialData, onWrite, onMoved, emptyText, below}: UrlFlowsProps) {
     // New flows not read back from storage yet. A page with no flows shows the empty state,
     // never a placeholder flow, so deleting the last one really leaves none. A read drops them.
     const [drafts, setDrafts] = useState<Flow[]>([])
@@ -120,7 +126,10 @@ export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, 
         }
         if (changed.length) setRemounts(r => ({...r, ...Object.fromEntries(changed.map(card => [card, (r[card] ?? 0) + 1]))}))
     }, [initialData])
-    const onTool = useCallback(({card}: FlowPlace, resume: () => void) => { tool.current = {card, resume} }, [])
+    const onTool = useCallback(({card}: FlowPlace, resume: () => void) => {
+        if (latest.current.playing) tool.current = {card, resume}
+        else resume() // stopped while it started: the read that follows its end may be over already
+    }, [])
     // Where the fix shows: the mount of its card it came in.
     const fixMount = useRef<{at: number, mount: string} | null>(null)
 
@@ -128,6 +137,8 @@ export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, 
     const flows = useMemo(() => data ? listFlows(data) : [], [data])
     // The flows that run on the page, oldest first: its own and the wildcard ones.
     const onPage = tabUrl ? flows.filter(f => f.url === url || urlMatches(tabUrl, f.url)).sort((a, b) => a.created - b.created) : []
+    // The Settings page's limit, followed live: that page may be open in another tab.
+    const [defaultAttempts] = useChromeStorage("local", "settings", v => (v as Partial<Settings> | undefined)?.maxAttempts)
     // The address in the bar, which Add flow and Clear all act on: the one typed there; else the page's
     // own, unless only wildcard flows run on it.
     const [typed, setTyped] = useState<PageKey | null>(null)
@@ -140,6 +151,8 @@ export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, 
     // Reordering rewrites every flow's place, locked ones included, which this profile can't change.
     const anyLocked = shown.some(f => isLockedFlow(f, held))
     const canDrag = shown.length > 1 && !anyLocked
+    // Flows a link can't be moved to: locked, or not saved yet.
+    const refusesLink = (flow: Flow) => isLockedFlow(flow, held) || added.includes(flow)
 
     const addFlow = () => setDrafts([...added, newDraft(address, own.length + added.length + 1)])
     // The cards' callbacks: the same functions on every render (FlowCard is memoized), told which flow.
@@ -216,7 +229,61 @@ export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, 
             setError(t("flows.cantReorder", {reason: err.message}))
             load()
         })
+    }, guests: {
+        slotOf: key => linkSlot(shown, linkOf(flows, key)!),
+        canDrop: (key, at) => {
+            const link = linkOf(flows, key)
+            return !!link && !!dropFlow(shown, link, at, refusesLink)
+        },
+        onDrop: (key, at) => {
+            const link = linkOf(flows, key)!, flow = dropFlow(shown, link, at, refusesLink)!
+            const moved = movedTo(link, flow)
+            moveLink(link, moved)
+            return {key: linkKey(moved.side, moved.holder), said: t("link.moved", {name: flow.name || t("flow.thisFlow")})}
+        },
     }})
+
+    // Shown in the same frame as the drop, like a reorder, and saved in the background.
+    async function moveLink(from: LinkCard, to: LinkCard) {
+        const show = (a: LinkCard, b: LinkCard) => setRecords(r => r?.data ? {...r, data: {...r.data, ...relink(r.data, a, b)}} : r)
+        show(from, to)
+        try {
+            let fits = true
+            const written = await updateRecords(fresh => {
+                const patch = relink(fresh, from, to)
+                fits = !!patch.flows
+                return patch
+            })
+            if (fits) wrote()
+            else onSaved(await openRecords(written, (await readKeyring()).keys)) // changed elsewhere: shows what is saved
+        } catch (err) {
+            show(to, from)
+            setError(t("editor.cantSave", {reason: (err as Error).message}))
+        }
+    }
+    // What a link's card gets from the flow that holds it: nothing when that one is locked.
+    const linkProps = (side: LinkCard["side"], holder: Flow) => {
+        if (isLockedFlow(holder, held)) return {}
+        const key = linkKey(side, holder)
+        return {
+            onRemove: () => link(holder, null, null),
+            dragProps: drag.guestProps(key), gripProps: shown.length > 1 ? drag.gripProps : null, dragging: drag.dragging === key,
+        }
+    }
+
+    // The flow a card's flow continues in, on another page; "new": one made there, empty, with Auto-run off.
+    async function link(flow: Flow, page: PageKey | null, to: Flow | "new" | null) {
+        try {
+            const written = await updateRecords(fresh => {
+                if (to !== "new") return linkFlow(fresh, placeOf(flow), to)
+                const n = listFlows(fresh).filter(f => f.url === page).length + 1
+                return addLinkedFlow(fresh, placeOf(flow), page!, t("flow.defaultName", {n})).patch
+            })
+            onSaved(await openRecords(written, (await readKeyring()).keys))
+        } catch (err) {
+            setError(t("editor.cantSave", {reason: (err as Error).message}))
+        }
+    }
 
     const lockedHere = own.filter(f => isLockedFlow(f, held)).length
     const askClearUrl = () => ask({
@@ -248,7 +315,7 @@ export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, 
                     {t(playing === "record" ? "flows.recording" : playing === "pick" ? "flows.picking" : "flows.playing")}
                 </Notice>}
             {/* display: contents, so the bar, the cards and the footer stay the column's own items. */}
-            <fieldset className="lock" disabled={!!playing}>
+            <fieldset className="lock" disabled={locksPanel(playing)}>
             <UrlBar address={address} addressLocked={lockedHere > 0} onAddressChange={changeAddress} tabUrl={tabUrl} count={shown.length} ownCount={own.length} playingAll={playing === "all"} canAdd={!!data}
                     onClearAll={askClearUrl} onPlayAll={playAll} onAdd={addFlow} extra={extra}/>
 
@@ -267,21 +334,40 @@ export default function UrlFlows({url, tabUrl = null, fix = null, extra = null, 
                     if (flowFix && fixMount.current?.at !== flowFix.at) fixMount.current = {at: flowFix.at, mount}
                     const key = mount + (flowFix ? `:${flowFix.at}` : "")
                     if (fixMount.current?.mount !== mount) flowFix = null
+                    const locked = isLockedFlow(flow, held)
+                    const next = flow.next && flows.find(f => sameFlow(f, flow.next!))
+                    const page = redirectPage(flow, flow.url.includes("*") ? tabUrl ?? "" : flow.url)
+                    const comesFrom = flows.filter(f => f.next && sameFlow(f.next, flow))
+                    const arrow = <div className="flow-arrow" {...drag.arrowProps}><IconArrowDown size={ICON.xl}/></div>
+                    const linked = added.includes(flow) ? null
+                        : next ? <FlowLink label={t("link.continuesAt")} flow={next} {...linkProps("next", flow)}/>
+                        : page && !locked ? <FlowLinkChoice url={page} choices={flows.filter(f => f.url === page && keyOf(f) !== keyOf(flow))} onLink={to => link(flow, page, to)}/>
+                        : null
                     return [
                     drag.placeholder(i),
-                    i > 0 && <div key={`arrow:${keyOf(flow)}`} className="flow-arrow" {...drag.arrowProps}><IconArrowDown size={ICON.xl}/></div>,
+                    i > 0 && <Fragment key={`arrow:${keyOf(flow)}`}>{arrow}</Fragment>,
                     <Group key={key} {...drag.itemProps(i, keyOf(flow))} gap={8} align="flex-start" wrap="nowrap"
                            className={"flow-row" + (drag.dragging === keyOf(flow) ? " dragging" : "")}>
-                        <Paper withBorder radius="md" p={SPACE.cardP} bg="white" flex={1} miw={0}>
-                            <FlowCard flow={flow} place={placeOf(flow)} siteAttempts={data.maxAttempts?.[originOf(flow.url) ?? ""]} tabUrl={tabUrl}
+                        <Stack flex={1} miw={0} gap="sm">
+                        {comesFrom.length > 0 && <>
+                            <Stack gap={6}>
+                                {comesFrom.map(f => <FlowLink key={keyOf(f)} label={t("link.comesFrom")} flow={f} {...linkProps("from", f)}/>)}
+                            </Stack>
+                            {arrow}
+                        </>}
+                        <Paper withBorder radius="md" p={SPACE.cardP} bg="white">
+                            <FlowCard flow={flow} place={placeOf(flow)} tabUrl={tabUrl}
+                                      maxAttempts={flowAttempts(data.maxAttempts, flow, tabUrl) || defaultAttempts || settings.maxAttempts}
                                       isNew={drafts.includes(flow)} showUrl={flow.url !== address}
-                                      playing={playing === keyOf(flow)} locked={isLockedFlow(flow, held)} needsKey={needsKey}
+                                      playing={playing === keyOf(flow)} recorded={!!recording && keyOf(recording) === keyOf(flow)} locked={locked} needsKey={needsKey}
                                       autoSave={autoSave} unsaved={added.includes(flow)} saveAllTick={saveAll}
                                       fix={flowFix}
                                       onSaved={onSaved} onDirtyChange={onDirtyChange} onOpenChange={onOpenChange} onTool={onTool} onDeleted={removeFlow}
                                       gripProps={canDrag ? drag.gripProps : null}
                                       initiallyOpen={!!flowFix || (openCards.current[card] ?? (drafts.includes(flow) || !!savedOpen[keyOf(flow)]))}/>
                         </Paper>
+                        {linked && <>{arrow}{linked}</>}
+                        </Stack>
                     </Group>,
                     ]
                 })}
